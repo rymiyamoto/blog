@@ -428,6 +428,44 @@ describe("checkLockFileMaintenanceAge", () => {
       }),
       ok: true,
     },
+    ...(
+      [
+        [{ minimumReleaseAge: "3 days" }, /minimumReleaseAge "3 days"/],
+        [{ minimumReleaseAge: null }, undefined],
+        [{ enabled: true }, undefined],
+        [{ stabilityDays: 3 }, /stabilityDays 3/],
+      ] as [unknown, RegExp | undefined][]
+    ).flatMap(([lockFileMaintenance, message]) =>
+      (
+        [
+          ["", (rule: unknown) => withNull({ packageRules: [rule] })],
+          ["npm.", (rule: unknown) => withNull({ npm: { packageRules: [rule] } })],
+        ] as [string, (rule: unknown) => string][]
+      ).map(([prefix, config]) => ({
+        name: `${prefix}packageRules の lockFileMaintenance: ${JSON.stringify(lockFileMaintenance)}`,
+        renovateJson: config({ matchManagers: ["npm"], lockFileMaintenance }),
+        ok: message === undefined,
+        message:
+          message === undefined
+            ? undefined
+            : new RegExp(
+                `^renovate.json の ${prefix.replace(".", "\\.")}packageRules\\[0\\]\\.lockFileMaintenance\\.${message.source}`,
+              ),
+      })),
+    ),
+    {
+      name: "matchUpdateTypes で絞ったルールの lockFileMaintenance も見る",
+      renovateJson: withNull({
+        packageRules: [
+          {
+            matchUpdateTypes: ["major"],
+            lockFileMaintenance: { minimumReleaseAge: "3 days" },
+          },
+        ],
+      }),
+      ok: false,
+      message: /packageRules\[0\]\.lockFileMaintenance\.minimumReleaseAge/,
+    },
     {
       name: "lockFileMaintenance の中の packageRules も見る",
       renovateJson: JSON.stringify({

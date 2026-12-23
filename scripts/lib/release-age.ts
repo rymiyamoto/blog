@@ -211,20 +211,21 @@ export function checkLockFileMaintenanceAge(renovateJson: string): CheckResult {
 
   for (const [path, scope] of scopes(config)) {
     const prefix = path === "" ? "" : `${path}.`;
-    for (const key of AGE_KEYS) {
-      const value = field(field(scope, "lockFileMaintenance"), key);
-      if (value !== undefined && value !== null) {
-        return {
-          ok: false,
-          message: `renovate.json の ${prefix}lockFileMaintenance.${key} ${JSON.stringify(value)} が lockFileMaintenance を待たせることがある。消すか null にする`,
-        };
-      }
+    const scopeAge = lockFileMaintenanceAge(scope, prefix);
+    if (scopeAge !== null) {
+      return scopeAge;
     }
     const rules = field(scope, "packageRules");
     if (!Array.isArray(rules)) {
       continue;
     }
     for (const [i, rule] of rules.entries()) {
+      // ルールの lockFileMaintenance は、lockFileMaintenance の設定に重ねた後でもう一度重なる
+      // (lib/workers/repository/updates/flatten.ts)。matchUpdateTypes で絞っていても見る
+      const ruleLockFileAge = lockFileMaintenanceAge(rule, `${prefix}packageRules[${i}].`);
+      if (ruleLockFileAge !== null) {
+        return ruleLockFileAge;
+      }
       if (excludesLockFileMaintenance(field(rule, "matchUpdateTypes"))) {
         continue;
       }
@@ -241,6 +242,20 @@ export function checkLockFileMaintenanceAge(renovateJson: string): CheckResult {
     }
   }
   return { ok: true, message: "lockFileMaintenance は待たない (minimumReleaseAge: null)" };
+}
+
+// obj.lockFileMaintenance に待つ期間が書いてあれば、落とす理由を返す。null か無ければ null。
+function lockFileMaintenanceAge(obj: unknown, prefix: string): CheckResult | null {
+  for (const key of AGE_KEYS) {
+    const value = field(field(obj, "lockFileMaintenance"), key);
+    if (value !== undefined && value !== null) {
+      return {
+        ok: false,
+        message: `renovate.json の ${prefix}lockFileMaintenance.${key} ${JSON.stringify(value)} が lockFileMaintenance を待たせることがある。消すか null にする`,
+      };
+    }
+  }
+  return null;
 }
 
 // packageRules と lockFileMaintenance を見る場所。全体 ("") と、値がオブジェクトのトップレベルのキー。

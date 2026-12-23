@@ -353,6 +353,11 @@ describe("checkLockFileMaintenanceAge", () => {
       "packageRules[0].packageRules[0] の minimumReleaseAge",
     ],
     [
+      "1 つ目のルールが期間を持ち、2 つ目は持たない",
+      { packageRules: [{ ...M, ...A }, M] },
+      "packageRules[0] の minimumReleaseAge",
+    ],
+    [
       "外の major を内の lockFileMaintenance が上書きする",
       {
         packageRules: [

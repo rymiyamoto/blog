@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "rymiyamoto/pandam-slide に揃えた設定。npm パッケージ・pnpm (package.json の packageManager と Dockerfile の npm install -g)・Dockerfile の node イメージを Renovate が更新する。GitHub Actions がなく PR の上で検査が走らないので automerge はしない。脆弱性の更新も pnpm-workspace.yaml の minimumReleaseAge (2 日) と同じだけ待つ。待たないと pnpm が新しすぎる版を拒んで lockfile を作れない。",
+  "description": "rymiyamoto/pandam-slide に揃えた設定。npm パッケージ・pnpm (package.json の packageManager と Dockerfile の npm install -g)・Dockerfile の node イメージ (CI の Node.js の版もここから読む) を Renovate が更新し、GitHub Actions (uses: と actions.lock) は Dependabot が更新する (.github/dependabot.yml)。PR の上で走る検査は Renovate の設定と版のずれ (.github/workflows/renovate-checks.yml) だけでビルドは確かめないので automerge はしない。脆弱性の更新も pnpm-workspace.yaml の minimumReleaseAge (2 日) と同じだけ待つ。待たないと pnpm が新しすぎる版を拒んで lockfile を作れない。",
   "extends": ["config:recommended", ":semanticCommits", ":semanticCommitTypeAll(chore)"],
   "timezone": "Asia/Tokyo",
   "schedule": ["* 0-12 * * 1"],
@@ -16,17 +16,34 @@
     "minimumReleaseAge": "2 days",
     "schedule": ["at any time"]
   },
+  "lockFileMaintenance": {
+    "description": "Renovate の脆弱性の更新は package.json に書いた依存だけを上げ、lockfile にだけある子依存は上げないので、lockfile を作り直して範囲内の新しい版 (直った版) に上げる。既定の before 4am on monday ではなく、ほかの更新と同じ月曜 0〜12 時の枠で作る。",
+    "enabled": true,
+    "schedule": ["* 0-12 * * 1"]
+  },
   "customManagers": [
     {
-      "description": "Dockerfile の npm install -g pnpm@x.y.z は既定の dockerfile マネージャーでは拾われないので拾う。",
+      "description": "Dockerfile の npm install -g pnpm@x.y.z は既定の dockerfile マネージャーでは拾われないので拾う。npm i・--global・空白の数・行継続 (\\ と改行) の違いを許し、# で始まるコメント行は外す。-rc.1 などのプレリリースも版に含め、版の後ろが空白・;・&・|・\\・ファイルの終わりでなければ当てない (前だけ当たって壊れた版に書き換えないため)。Renovate は matchStrings に m フラグを付けないので、行頭と行末は (?m:^)・(?m:$) で表す。scripts/check-renovate.ts pnpm-version も同じ regex で Dockerfile を読む。",
       "customType": "regex",
       "managerFilePatterns": ["/(^|/)Dockerfile$/"],
-      "matchStrings": ["npm install -g pnpm@(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "matchStrings": [
+        "(?m:^)[^#\\n]*?\\bnpm(?:[ \\t]|\\\\\\r?\\n)+(?:install|i|add)(?:[ \\t]|\\\\\\r?\\n)+(?:-[^\\s\\\\]+(?:[ \\t]|\\\\\\r?\\n)+)*?(?:-g|--global)(?:[ \\t]|\\\\\\r?\\n)+(?:-[^\\s\\\\]+(?:[ \\t]|\\\\\\r?\\n)+)*?pnpm@(?<currentValue>\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?)(?:(?m:$)|[ \\t\\r;&|\\\\])"
+      ],
       "depNameTemplate": "pnpm",
       "datasourceTemplate": "npm"
     }
   ],
   "packageRules": [
+    {
+      "description": "Actions の更新は actions.lock を同時に再生成できる Dependabot に任せる。",
+      "matchManagers": ["github-actions"],
+      "enabled": false
+    },
+    {
+      "description": "lockfile の作り直しには版の公開日が無く、7 日待ちのままでは renovate/stability-days の検査が保留のまま残るので待たない。新しすぎる版は pnpm-workspace.yaml の minimumReleaseAge で pnpm が拒む。",
+      "matchUpdateTypes": ["lockFileMaintenance"],
+      "minimumReleaseAge": null
+    },
     {
       "description": "npm パッケージ (package.json の packageManager と Dockerfile の pnpm を含む) のメジャー更新は 14 日待つ。Dockerfile の pnpm も同じ日数にしないと、packageManager の pnpm と別の日に PR が出てずれるので、マネージャーではなくデータソースで絞る。",
       "matchDatasources": ["npm"],

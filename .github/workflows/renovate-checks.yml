@@ -1,0 +1,92 @@
+name: Renovate checks
+
+on:
+  pull_request:
+    paths:
+      - renovate.json
+      - pnpm-workspace.yaml
+      - package.json
+      - Dockerfile
+      - scripts/**
+      - .github/workflows/renovate-checks.yml
+  push:
+    branches: [master]
+    paths:
+      - renovate.json
+      - pnpm-workspace.yaml
+      - package.json
+      - Dockerfile
+      - scripts/**
+      - .github/workflows/renovate-checks.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Node の版は開発で使う Dockerfile の node イメージのタグだけに書き、ここから読む
+  node-version:
+    name: Read Node.js version
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read Node.js version from Dockerfile
+        id: read
+        run: |
+          versions=$(sed -nE 's/^FROM[[:space:]]+node:([0-9]+\.[0-9]+\.[0-9]+)([-@[:space:]].*)?$/\1/p' Dockerfile)
+          if [ "$(printf '%s\n' "$versions" | grep -c .)" -ne 1 ]; then
+            echo "::error::Dockerfile の FROM node:x.y.z がちょうど 1 つでない: ${versions:-なし}"
+            exit 1
+          fi
+          echo "version=$versions" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Test
+    needs: node-version
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      # 検査は Node の標準ライブラリだけで動くので、pnpm install はしない
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: ${{ needs.node-version.outputs.version }}
+      - run: node --test scripts/lib/*.test.ts
+
+  release-age:
+    name: Check minimumReleaseAge
+    needs: node-version
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: ${{ needs.node-version.outputs.version }}
+      - run: node scripts/check-renovate.ts release-age
+
+  pnpm-version:
+    name: Check pnpm version
+    needs: node-version
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: ${{ needs.node-version.outputs.version }}
+      - run: node scripts/check-renovate.ts pnpm-version

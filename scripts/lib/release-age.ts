@@ -148,3 +148,49 @@ export function checkReleaseAge(renovateJson: string, workspaceYaml: string): Ch
   }
   return { ok: true, message: `一致: ${detail}` };
 }
+
+// lockfile の作り直し (lockFileMaintenance) には版の公開日が無く、全体の minimumReleaseAge を引き継ぐと
+// renovate/stability-days が保留のまま残る (PR が作られないこともある) ので、待たない設定のままかを確かめる。
+// Renovate は lockFileMaintenance の設定の後に packageRules を当てるので、matchUpdateTypes で
+// lockFileMaintenance を外していないルールが minimumReleaseAge を持つと上書きされる。ほかの match* でも
+// 外れうるが、Renovate の照合を写さずに済むよう matchUpdateTypes だけで判断する。
+export function checkLockFileMaintenanceAge(renovateJson: string): CheckResult {
+  let config: unknown;
+  try {
+    config = JSON.parse(renovateJson);
+  } catch (err) {
+    return { ok: false, message: `renovate.json を JSON として読めない: ${(err as Error).message}` };
+  }
+  const lockFileMaintenance = (config as { lockFileMaintenance?: unknown } | null)
+    ?.lockFileMaintenance;
+  const age = (lockFileMaintenance as { minimumReleaseAge?: unknown } | null | undefined)
+    ?.minimumReleaseAge;
+  if (age !== null) {
+    return {
+      ok: false,
+      message: `renovate.json の lockFileMaintenance.minimumReleaseAge が null でない: ${JSON.stringify(age) ?? "無し"}`,
+    };
+  }
+
+  const rules = (config as { packageRules?: unknown }).packageRules;
+  if (Array.isArray(rules)) {
+    for (const [i, rule] of rules.entries()) {
+      const { minimumReleaseAge: ruleAge, matchUpdateTypes: types } = (rule ?? {}) as {
+        minimumReleaseAge?: unknown;
+        matchUpdateTypes?: unknown;
+      };
+      if (ruleAge === undefined || ruleAge === null) {
+        continue;
+      }
+      // Renovate は空の matchUpdateTypes を「絞らない」として扱う
+      if (Array.isArray(types) && types.length > 0 && !types.includes("lockFileMaintenance")) {
+        continue;
+      }
+      return {
+        ok: false,
+        message: `renovate.json の packageRules[${i}] の minimumReleaseAge ${JSON.stringify(ruleAge)} が lockFileMaintenance にも当たる。matchUpdateTypes で lockFileMaintenance 以外に絞る`,
+      };
+    }
+  }
+  return { ok: true, message: "lockFileMaintenance は待たない (minimumReleaseAge: null)" };
+}

@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { checkReleaseAge, renovateDurationToMs } from "./release-age.ts";
+import {
+  checkLockFileMaintenanceAge,
+  checkReleaseAge,
+  renovateDurationToMs,
+} from "./release-age.ts";
 
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
@@ -210,6 +214,116 @@ describe("checkReleaseAge", () => {
   for (const { name, renovateJson, workspaceYaml, ok, message } of cases) {
     it(name, () => {
       const result = checkReleaseAge(renovateJson, workspaceYaml);
+      assert.equal(result.ok, ok, result.message);
+      if (message !== undefined) {
+        assert.match(result.message, message);
+      }
+    });
+  }
+});
+
+describe("checkLockFileMaintenanceAge", () => {
+  const renovate = (lockFileMaintenance: unknown, packageRules?: unknown) =>
+    JSON.stringify({ minimumReleaseAge: "7 days", lockFileMaintenance, packageRules });
+  const cases: { name: string; renovateJson: string; ok: boolean; message?: RegExp }[] = [
+    {
+      name: "null なら通る",
+      renovateJson: renovate({ enabled: true, minimumReleaseAge: null }),
+      ok: true,
+    },
+    {
+      name: "値が無い (全体の 7 日を引き継ぐ)",
+      renovateJson: renovate({ enabled: true }),
+      ok: false,
+      message: /lockFileMaintenance.minimumReleaseAge が null でない: 無し$/,
+    },
+    {
+      name: "lockFileMaintenance が無い",
+      renovateJson: JSON.stringify({ minimumReleaseAge: "7 days" }),
+      ok: false,
+      message: /null でない: 無し$/,
+    },
+    {
+      name: "lockFileMaintenance が null",
+      renovateJson: renovate(null),
+      ok: false,
+      message: /null でない: 無し$/,
+    },
+    {
+      name: "期間を書いた",
+      renovateJson: renovate({ minimumReleaseAge: "7 days" }),
+      ok: false,
+      message: /null でない: "7 days"$/,
+    },
+    {
+      name: "0 日でも null ではない",
+      renovateJson: renovate({ minimumReleaseAge: "0 days" }),
+      ok: false,
+      message: /null でない: "0 days"$/,
+    },
+    {
+      name: "絞ったルールの minimumReleaseAge は当たらない",
+      renovateJson: renovate({ minimumReleaseAge: null }, [
+        { matchUpdateTypes: ["major"], minimumReleaseAge: "14 days" },
+        { matchUpdateTypes: ["minor", "patch"], minimumReleaseAge: "3 days" },
+      ]),
+      ok: true,
+    },
+    {
+      name: "minimumReleaseAge を持たないルールは見ない",
+      renovateJson: renovate({ minimumReleaseAge: null }, [{ matchManagers: ["npm"], groupName: "npm" }]),
+      ok: true,
+    },
+    {
+      name: "lockFileMaintenance に null を当てるルールは通す",
+      renovateJson: renovate({ minimumReleaseAge: null }, [
+        { matchUpdateTypes: ["lockFileMaintenance"], minimumReleaseAge: null },
+      ]),
+      ok: true,
+    },
+    {
+      name: "ルールの側だけに null を書いても、ブロックに無ければ落とす",
+      renovateJson: renovate({ enabled: true }, [
+        { matchUpdateTypes: ["lockFileMaintenance"], minimumReleaseAge: null },
+      ]),
+      ok: false,
+      message: /lockFileMaintenance.minimumReleaseAge が null でない/,
+    },
+    {
+      name: "matchUpdateTypes の無いルールが期間を持つ",
+      renovateJson: renovate({ minimumReleaseAge: null }, [
+        { matchUpdateTypes: ["major"], minimumReleaseAge: "14 days" },
+        { matchManagers: ["npm"], minimumReleaseAge: "3 days" },
+      ]),
+      ok: false,
+      message: /packageRules\[1\] の minimumReleaseAge "3 days" が lockFileMaintenance にも当たる/,
+    },
+    {
+      name: "matchUpdateTypes が空のルールが期間を持つ",
+      renovateJson: renovate({ minimumReleaseAge: null }, [
+        { matchUpdateTypes: [], minimumReleaseAge: "3 days" },
+      ]),
+      ok: false,
+      message: /packageRules\[0\]/,
+    },
+    {
+      name: "lockFileMaintenance に期間を当てるルール",
+      renovateJson: renovate({ minimumReleaseAge: null }, [
+        { matchUpdateTypes: ["patch", "lockFileMaintenance"], minimumReleaseAge: "1 day" },
+      ]),
+      ok: false,
+      message: /packageRules\[0\] の minimumReleaseAge "1 day"/,
+    },
+    {
+      name: "renovate.json が JSON でない",
+      renovateJson: "{",
+      ok: false,
+      message: /JSON として読めない/,
+    },
+  ];
+  for (const { name, renovateJson, ok, message } of cases) {
+    it(name, () => {
+      const result = checkLockFileMaintenanceAge(renovateJson);
       assert.equal(result.ok, ok, result.message);
       if (message !== undefined) {
         assert.match(result.message, message);

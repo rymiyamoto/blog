@@ -1,16 +1,24 @@
 // リポジトリの最上位で `node scripts/check-renovate.ts <release-age|pnpm-version>` として動かす。
+// release-age は脆弱性の更新と pnpm の待つ期間のずれと、lockfile の作り直しが待たない設定のままかを確かめる。
 import { readFileSync } from "node:fs";
 import { checkPnpmVersion } from "./lib/pnpm-version.ts";
-import { checkReleaseAge, type CheckResult } from "./lib/release-age.ts";
+import { checkLockFileMaintenanceAge, checkReleaseAge, type CheckResult } from "./lib/release-age.ts";
 
 function read(path: string): string {
   return readFileSync(path, "utf8");
 }
 
-const checks: Record<string, () => CheckResult> = {
-  "release-age": () => checkReleaseAge(read("renovate.json"), read("pnpm-workspace.yaml")),
-  "pnpm-version": () =>
+const checks: Record<string, () => CheckResult[]> = {
+  "release-age": () => {
+    const renovateJson = read("renovate.json");
+    return [
+      checkReleaseAge(renovateJson, read("pnpm-workspace.yaml")),
+      checkLockFileMaintenanceAge(renovateJson),
+    ];
+  },
+  "pnpm-version": () => [
     checkPnpmVersion(read("Dockerfile"), read("package.json"), read("renovate.json")),
+  ],
 };
 
 const name = process.argv[2] ?? "";
@@ -20,10 +28,11 @@ if (check === undefined) {
   process.exit(2);
 }
 
-const result = check();
-if (result.ok) {
-  console.log(result.message);
-} else {
-  console.error(`::error::${result.message}`);
-  process.exit(1);
+for (const result of check()) {
+  if (result.ok) {
+    console.log(result.message);
+  } else {
+    console.error(`::error::${result.message}`);
+    process.exitCode = 1;
+  }
 }

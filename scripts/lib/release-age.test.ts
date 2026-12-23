@@ -23,6 +23,9 @@ describe("renovateDurationToMs", () => {
     { time: "0 days", want: 0 },
     // 単位が無い数は ms の規則でミリ秒になる
     { time: "2880", want: 2880 },
+    // ms は 100 文字を超える指定を読まない
+    { time: `${"0".repeat(94)}2 days`, want: 2 * DAY },
+    { time: `${"0".repeat(95)}2 days`, want: null },
     { time: "", want: null },
     { time: "   ", want: null },
     { time: "two days", want: null },
@@ -159,21 +162,21 @@ describe("checkReleaseAge", () => {
       renovateJson: renovate("2 days"),
       workspaceYaml: "minimumReleaseAge:\n",
       ok: false,
-      message: /null/,
+      message: /minimumReleaseAge が null$/,
     },
     {
       name: "pnpm-workspace.yaml の値が null",
       renovateJson: renovate("2 days"),
       workspaceYaml: "minimumReleaseAge: null\n",
       ok: false,
-      message: /null/,
+      message: /minimumReleaseAge が null$/,
     },
     {
       name: "pnpm-workspace.yaml の値が ~",
       renovateJson: renovate("2 days"),
       workspaceYaml: "minimumReleaseAge: ~\n",
       ok: false,
-      message: /null/,
+      message: /minimumReleaseAge が null$/,
     },
     {
       name: "pnpm-workspace.yaml の値が引用符付き",

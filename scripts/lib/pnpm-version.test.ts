@@ -38,6 +38,11 @@ describe("extractDockerfilePnpmVersions (renovate.json の regex)", () => {
       want: ["12.14.0"],
     },
     {
+      name: "CRLF の行継続の後にフラグ",
+      dockerfile: "RUN npm install -g \\\r\n    --no-fund \\\r\n    pnpm@12.14.0\r\n",
+      want: ["12.14.0"],
+    },
+    {
       name: "-g の前後にほかのフラグ",
       dockerfile: "RUN npm install --no-fund -g --no-audit pnpm@12.14.0\n",
       want: ["12.14.0"],
@@ -176,6 +181,18 @@ describe("checkPnpmVersion", () => {
       renovate: JSON.stringify({ customManagers: [] }),
       ok: false,
       message: /ちょうど 1 つでない \(0 個\)/,
+    },
+    {
+      name: "renovate.json の pnpm でない customManagers は読まない",
+      dockerfile: dockerfile("12.14.0"),
+      packageJson: pkg("pnpm@12.14.0"),
+      renovate: JSON.stringify({
+        customManagers: [
+          { customType: "regex", depNameTemplate: "node", matchStrings: ["x"] },
+          JSON.parse(renovateJson).customManagers[0],
+        ],
+      }),
+      ok: true,
     },
     {
       name: "renovate.json に customManagers が無い",

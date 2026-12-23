@@ -185,6 +185,7 @@ const AGE_KEYS = ["minimumReleaseAge", "stabilityDays"] as const;
 // lockFileMaintenance を外していないルールが minimumReleaseAge を持つと上書きされる。ほかの match* でも
 // 外れうるが、Renovate の照合を写さずに済むよう matchUpdateTypes だけで判断する。
 // どの深さの packageRules・lockFileMaintenance と古いキー (stabilityDays) も同じに見て、extends は KNOWN_PRESETS にあるものだけを許す。
+// 入れ子の packageRules の中では、待つ期間と lockFileMaintenance を書かせない。
 export function checkLockFileMaintenanceAge(renovateJson: string): CheckResult {
   let config: unknown;
   try {
@@ -256,19 +257,12 @@ function findWait(node: unknown, path: string): Failure | null {
   return null;
 }
 
-// 入れ子の packageRules は、Renovate が読み込むときに外のルールへ内のルールを重ねて (内が勝つ) 平らにし、
-// 外のルールは残さない (lib/config/migration.ts)。matchUpdateTypes も内に無ければ外のものを引き継ぐ。
-// lockFileMaintenance の更新に当たらないルールは、中の lockFileMaintenance も当たらない。
+// 入れ子の packageRules は、Renovate が外と内のルールを重ねて平らにする (lib/config/migration.ts)。重ね方は
+// キーごとに違い (matchUpdateTypes は並べてつなぐ、lockFileMaintenance: true は { enabled: true } として
+// 中身ごと重ねる、など)、検査で写しきれないので、入れ子の中では待つ期間と lockFileMaintenance を書かせない。
 function findRuleWait(rule: unknown, path: string): Failure | null {
-  const nested = field(rule, "packageRules");
-  if (Array.isArray(nested)) {
-    for (const [i, inner] of nested.entries()) {
-      const found = findRuleWait(flattenRule(rule, inner), `${path}.packageRules[${i}]`);
-      if (found !== null) {
-        return found;
-      }
-    }
-    return null;
+  if (Array.isArray(field(rule, "packageRules"))) {
+    return nestedRuleWait(rule, path);
   }
   if (excludesLockFileMaintenance(field(rule, "matchUpdateTypes"))) {
     return null;
@@ -286,23 +280,30 @@ function findRuleWait(rule: unknown, path: string): Failure | null {
   return findWait(rule, path);
 }
 
-// 外と内の lockFileMaintenance は、Renovate が中身ごとに重ねるので両方の値を残す。
-function flattenRule(outer: unknown, inner: unknown): Record<string, unknown> {
-  const o = (typeof outer === "object" && outer !== null ? outer : {}) as Record<string, unknown>;
-  const i = (typeof inner === "object" && inner !== null ? inner : {}) as Record<string, unknown>;
-  const { packageRules: _, ...rest } = o;
-  const merged: Record<string, unknown> = { ...rest, ...i };
-  const outerLfm = field(o, "lockFileMaintenance");
-  const innerLfm = field(i, "lockFileMaintenance");
-  if (
-    typeof outerLfm === "object" &&
-    outerLfm !== null &&
-    typeof innerLfm === "object" &&
-    innerLfm !== null
-  ) {
-    merged.lockFileMaintenance = { ...outerLfm, ...innerLfm };
+// 外のルールの値も matchUpdateTypes も内のルールへ重なるので、どの段のルールも matchUpdateTypes にかかわらず
+// 落とす。lockFileMaintenance は値の形 (true・false・null・中身) で重なり方が変わるので、キーがあれば落とす。
+function nestedRuleWait(rule: unknown, path: string): Failure | null {
+  for (const key of [...AGE_KEYS, "lockFileMaintenance"]) {
+    const value = field(rule, key);
+    if (value === undefined || (value === null && key !== "lockFileMaintenance")) {
+      continue;
+    }
+    return {
+      ok: false,
+      message: `renovate.json の ${path} の ${key} ${JSON.stringify(value)} が入れ子の packageRules の中にある。入れ子の packageRules の中では待つ期間と lockFileMaintenance を書かない (Renovate の重ね方を検査で再現しきれないため)`,
+    };
   }
-  return merged;
+  const nested = field(rule, "packageRules");
+  if (!Array.isArray(nested)) {
+    return null;
+  }
+  for (const [i, inner] of nested.entries()) {
+    const found = nestedRuleWait(inner, `${path}.packageRules[${i}]`);
+    if (found !== null) {
+      return found;
+    }
+  }
+  return null;
 }
 
 // 待つ期間が書いてあれば、落とす理由を返す。null か無ければ null。

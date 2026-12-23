@@ -235,6 +235,11 @@ describe("checkLockFileMaintenanceAge", () => {
   const A = { minimumReleaseAge: "3 days" };
   const M = { matchManagers: ["npm"] };
   const LFM = { minimumReleaseAge: null };
+  const LFM_RULES_NEST = {
+    ...M,
+    lockFileMaintenance: { packageRules: [A] },
+    packageRules: [{ lockFileMaintenance: { packageRules: [{ matchUpdateTypes: ["major"] }] } }],
+  };
   const simulated: [string, Record<string, unknown>, string | null][] = [
     [
       "マネージャーの lockFileMaintenance の中のルールの期間",
@@ -274,7 +279,7 @@ describe("checkLockFileMaintenanceAge", () => {
     [
       "入れ子のルールの lockFileMaintenance",
       { packageRules: [{ ...M, packageRules: [{ ...M, lockFileMaintenance: A }] }] },
-      "packageRules[0].packageRules[0].lockFileMaintenance.minimumReleaseAge",
+      "packageRules[0].packageRules[0] の lockFileMaintenance",
     ],
     [
       "lockFileMaintenance の中の入れ子のルールの期間",
@@ -294,7 +299,7 @@ describe("checkLockFileMaintenanceAge", () => {
     [
       "外の lockFileMaintenance を内のルールが引き継ぐ",
       { packageRules: [{ lockFileMaintenance: A, packageRules: [M] }] },
-      "packageRules[0].packageRules[0].lockFileMaintenance.minimumReleaseAge",
+      "packageRules[0] の lockFileMaintenance",
     ],
     [
       "外と内の lockFileMaintenance は中身ごとに重なる",
@@ -303,7 +308,49 @@ describe("checkLockFileMaintenanceAge", () => {
           { lockFileMaintenance: A, packageRules: [{ lockFileMaintenance: { enabled: true } }] },
         ],
       },
-      "packageRules[0].packageRules[0].lockFileMaintenance.minimumReleaseAge",
+      "packageRules[0] の lockFileMaintenance",
+    ],
+    [
+      "外の lockFileMaintenance の期間は、内の lockFileMaintenance: true と重なっても残る",
+      {
+        packageRules: [
+          { ...M, lockFileMaintenance: A, packageRules: [{ lockFileMaintenance: true }] },
+        ],
+      },
+      "packageRules[0] の lockFileMaintenance",
+    ],
+    [
+      "外の lockFileMaintenance と内の patch の matchUpdateTypes はつながる",
+      {
+        packageRules: [
+          {
+            matchUpdateTypes: ["lockFileMaintenance"],
+            ...A,
+            packageRules: [{ matchUpdateTypes: ["patch"] }],
+          },
+        ],
+      },
+      "packageRules[0] の minimumReleaseAge",
+    ],
+    [
+      "外と内の lockFileMaintenance.packageRules はつながる",
+      { packageRules: [LFM_RULES_NEST] },
+      "packageRules[0] の lockFileMaintenance",
+    ],
+    [
+      "lockFileMaintenance の中で、外と内の lockFileMaintenance.packageRules はつながる",
+      { lockFileMaintenance: { ...LFM, packageRules: [LFM_RULES_NEST] } },
+      "lockFileMaintenance.packageRules[0] の lockFileMaintenance",
+    ],
+    [
+      "期間の無い入れ子のルール",
+      { packageRules: [{ ...M, packageRules: [{ matchPackageNames: ["x"], enabled: false }] }] },
+      null,
+    ],
+    [
+      "入れ子の 1 つ目のルールが期間を持ち、2 つ目は持たない",
+      { packageRules: [{ ...M, packageRules: [{ ...M, ...A }, M] }] },
+      "packageRules[0].packageRules[0] の minimumReleaseAge",
     ],
     [
       "外の major を内の lockFileMaintenance が上書きする",
@@ -316,30 +363,6 @@ describe("checkLockFileMaintenanceAge", () => {
         ],
       },
       "packageRules[0].packageRules[0] の minimumReleaseAge",
-    ],
-    [
-      "外の major を内のルールが引き継ぐ",
-      { packageRules: [{ matchUpdateTypes: ["major"], packageRules: [{ ...M, ...A }] }] },
-      null,
-    ],
-    [
-      "間の major を内のルールが引き継ぐ",
-      {
-        packageRules: [
-          { ...M, packageRules: [{ matchUpdateTypes: ["major"], packageRules: [A] }] },
-        ],
-      },
-      null,
-    ],
-    [
-      "外のルールの期間は、内のルールが major に絞れば当たらない",
-      { packageRules: [{ ...A, packageRules: [{ matchUpdateTypes: ["major"] }] }] },
-      null,
-    ],
-    [
-      "内のルールが無ければ外のルールは残らない",
-      { packageRules: [{ ...A, packageRules: [] }] },
-      null,
     ],
     [
       "lockFileMaintenance の中の major のルール",
@@ -395,6 +418,57 @@ describe("checkLockFileMaintenanceAge", () => {
       { packageRules: [{ ...M, vulnerabilityAlerts: A }] },
       null,
     ],
+  ];
+  // Renovate は待たないが、入れ子の重ね方を写さずに済むよう、わざと落とすもの
+  const stricter: [string, Record<string, unknown>, string][] = [
+    [
+      "外の major を内のルールが引き継ぐ",
+      { packageRules: [{ matchUpdateTypes: ["major"], packageRules: [{ ...M, ...A }] }] },
+      "packageRules[0].packageRules[0] の minimumReleaseAge",
+    ],
+    [
+      "間の major を内のルールが引き継ぐ",
+      {
+        packageRules: [
+          { ...M, packageRules: [{ matchUpdateTypes: ["major"], packageRules: [A] }] },
+        ],
+      },
+      "packageRules[0].packageRules[0].packageRules[0] の minimumReleaseAge",
+    ],
+    [
+      "外のルールの期間は、内のルールが major に絞れば当たらない",
+      { packageRules: [{ ...A, packageRules: [{ matchUpdateTypes: ["major"] }] }] },
+      "packageRules[0] の minimumReleaseAge",
+    ],
+    [
+      "内のルールが無ければ外のルールは残らない",
+      { packageRules: [{ ...A, packageRules: [] }] },
+      "packageRules[0] の minimumReleaseAge",
+    ],
+  ];
+  // 入れ子のどの段でも、major に絞っても、待つ期間 (null を除く) と lockFileMaintenance (null も) は落とす。
+  // Renovate は major に絞ったルールでは待たないので、落とすものはどれも Renovate より厳しい
+  const nestedRuleAt: [string, (rule: Record<string, unknown>) => unknown][] = [
+    ["packageRules[0]", (rule) => ({ ...rule, packageRules: [M] })],
+    ["packageRules[0].packageRules[0]", (rule) => ({ ...M, packageRules: [rule] })],
+    ["packageRules[0].packageRules[1]", (rule) => ({ ...M, packageRules: [M, rule] })],
+    [
+      "packageRules[0].packageRules[0].packageRules[0]",
+      (rule) => ({ ...M, packageRules: [{ ...M, packageRules: [rule] }] }),
+    ],
+  ];
+  const nestedValues: [string, unknown, boolean][] = [
+    ["minimumReleaseAge", null, true],
+    ["minimumReleaseAge", "0 days", false],
+    ["minimumReleaseAge", "3 days", false],
+    ["stabilityDays", null, true],
+    ["stabilityDays", 0, false],
+    ["stabilityDays", 3, false],
+    ["lockFileMaintenance", null, false],
+    ["lockFileMaintenance", true, false],
+    ["lockFileMaintenance", false, false],
+    ["lockFileMaintenance", { enabled: true }, false],
+    ["lockFileMaintenance", { minimumReleaseAge: null }, false],
   ];
   const cases: { name: string; renovateJson: string; ok: boolean; message?: RegExp }[] = [
     {
@@ -692,6 +766,27 @@ describe("checkLockFileMaintenanceAge", () => {
       ok: at === null,
       message: at === null ? undefined : new RegExp(`^renovate\\.json の ${escapeRegExp(at)}`),
     })),
+    ...stricter.map(([name, config, at]) => ({
+      name: `Renovate より厳しく落とす: ${name}`,
+      renovateJson: withNull(config),
+      ok: false,
+      message: new RegExp(`^renovate\\.json の ${escapeRegExp(at)} .*入れ子の packageRules の中では`),
+    })),
+    ...nestedRuleAt.flatMap(([at, place]) =>
+      nestedValues.map(([key, value, ok]) => ({
+        name: `入れ子の ${at} の ${key}: ${JSON.stringify(value)}`,
+        renovateJson: withNull({
+          packageRules: [place({ matchUpdateTypes: ["major"], [key]: value })],
+        }),
+        ok,
+        message: ok
+          ? undefined
+          : new RegExp(
+              `^renovate\\.json の ${escapeRegExp(`${at} の ${key} ${JSON.stringify(value)}`)} が入れ子の packageRules の中にある。` +
+                "入れ子の packageRules の中では待つ期間と lockFileMaintenance を書かない",
+            ),
+      })),
+    ),
     {
       name: "renovate.json が JSON でない",
       renovateJson: "{",

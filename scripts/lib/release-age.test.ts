@@ -314,6 +314,32 @@ describe("checkLockFileMaintenanceAge", () => {
       ok: false,
       message: /packageRules\[0\] の minimumReleaseAge "1 day"/,
     },
+    ...(
+      [
+        ["!major"],
+        ["*"],
+        ["/.*/"],
+        ["lock*"],
+        ["lockFileMaint?nance"],
+        ["major", "!minor"],
+        [1],
+      ] as unknown[][]
+    ).map((types) => ({
+      name: `matchUpdateTypes ${JSON.stringify(types)} は字面どおりでないので lockFileMaintenance に当たりうる`,
+      renovateJson: renovate({ minimumReleaseAge: null }, [
+        { matchUpdateTypes: types, minimumReleaseAge: "3 days" },
+      ]),
+      ok: false,
+      message: /packageRules\[0\] の minimumReleaseAge "3 days"/,
+    })),
+    {
+      name: "字面どおりの種類を並べたルールは当たらない",
+      renovateJson: renovate({ minimumReleaseAge: null }, [
+        { matchUpdateTypes: ["minor", "patch"], minimumReleaseAge: "3 days" },
+        { matchUpdateTypes: ["pin", "digest", "pinDigest", "major"], minimumReleaseAge: "3 days" },
+      ]),
+      ok: true,
+    },
     {
       name: "renovate.json が JSON でない",
       renovateJson: "{",

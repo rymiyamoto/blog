@@ -294,16 +294,16 @@ function nestedRuleWait(rule: unknown, path: string): Failure | null {
     };
   }
   const nested = field(rule, "packageRules");
-  if (!Array.isArray(nested)) {
-    return null;
-  }
-  for (const [i, inner] of nested.entries()) {
-    const found = nestedRuleWait(inner, `${path}.packageRules[${i}]`);
-    if (found !== null) {
-      return found;
+  if (Array.isArray(nested)) {
+    for (const [i, inner] of nested.entries()) {
+      const found = nestedRuleWait(inner, `${path}.packageRules[${i}]`);
+      if (found !== null) {
+        return found;
+      }
     }
   }
-  return null;
+  // 言語のキー (js など) は Renovate が matchCategories のルールに書き換えるので、どの段もほかのキーの中を探す。
+  return findWait(rule, path);
 }
 
 // 待つ期間が書いてあれば、落とす理由を返す。null か無ければ null。

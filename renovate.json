@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "rymiyamoto/pandam-slide に揃えた設定。npm パッケージ・pnpm (package.json の packageManager と Dockerfile の npm install -g)・Dockerfile の node イメージを Renovate が更新する。Dockerfile の nginx:alpine はタグに版がないので Renovate は更新しない。GitHub Actions がなく PR の上で検査が走らないので automerge はしない。pnpm-workspace.yaml の minimumReleaseAge (2 日) は Renovate の 7 日より短いので通常の更新とはぶつからないが、待たずに作るセキュリティ更新では pnpm が新しすぎる版を拒んで lockfile を作れないので、toolSettings.minimumReleaseAgeExcludeSecurityUpdates でその版を pnpm-workspace.yaml の minimumReleaseAgeExclude に足させる。",
+  "description": "rymiyamoto/pandam-slide に揃えた設定。npm パッケージ・pnpm (package.json の packageManager と Dockerfile の npm install -g)・Dockerfile の node イメージを Renovate が更新する。Dockerfile の nginx:alpine はタグに版がないので Renovate は更新しない。GitHub Actions がなく PR の上で検査が走らないので automerge はしない。脆弱性の更新も pnpm-workspace.yaml の minimumReleaseAge (2 日) と同じだけ待つ。待たないと pnpm が新しすぎる版を拒んで lockfile を作れない。",
   "extends": ["config:recommended", ":semanticCommits", ":semanticCommitTypeAll(chore)"],
   "timezone": "Asia/Tokyo",
   "schedule": ["* 0-12 * * 1"],
@@ -13,11 +13,8 @@
   "vulnerabilityAlerts": {
     "enabled": true,
     "labels": ["dependencies", "security"],
-    "minimumReleaseAge": null,
+    "minimumReleaseAge": "2 days",
     "schedule": ["at any time"]
-  },
-  "toolSettings": {
-    "minimumReleaseAgeExcludeSecurityUpdates": true
   },
   "customManagers": [
     {

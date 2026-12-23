@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "rymiyamoto/pandam-slide に揃えた設定。npm パッケージ・pnpm (package.json の packageManager と Dockerfile の npm install -g)・Dockerfile のイメージ (node・nginx) を Renovate が更新する。GitHub Actions がなく PR の上で検査が走らないので automerge はしない。",
+  "description": "rymiyamoto/pandam-slide に揃えた設定。npm パッケージ・pnpm (package.json の packageManager と Dockerfile の npm install -g)・Dockerfile の node イメージを Renovate が更新する。Dockerfile の nginx:alpine はタグに版がないので Renovate は更新しない。GitHub Actions がなく PR の上で検査が走らないので automerge はしない。",
   "extends": ["config:recommended", ":semanticCommits", ":semanticCommitTypeAll(chore)"],
   "timezone": "Asia/Tokyo",
   "schedule": ["* 0-12 * * 1"],
@@ -42,11 +42,12 @@
       "groupSlug": "devdependencies-non-major"
     },
     {
-      "description": "VitePress は vue に依存していて、package.json の vue とバージョンがずれると Vue が 2 つ入りうるので、メジャーも含めて 1 PR にまとめる。devDependencies (non-major) のグループより後に置いて上書きする。",
+      "description": "VitePress は vue に依存していて、package.json の vue とバージョンがずれると Vue が 2 つ入りうるので、メジャーも含めて 1 PR にまとめる。既定 (separateMajorMinor: true) ではメジャーだけ別のブランチに分かれるので、このグループでは分けない。devDependencies (non-major) のグループより後に置いて上書きする。",
       "matchManagers": ["npm"],
       "matchPackageNames": ["vitepress", "vue"],
       "groupName": "vitepress",
-      "groupSlug": "vitepress"
+      "groupSlug": "vitepress",
+      "separateMajorMinor": false
     },
     {
       "description": "pnpm は package.json の packageManager と Dockerfile の npm install -g の 2 か所にあり、ずれないように 1 PR にまとめる。",

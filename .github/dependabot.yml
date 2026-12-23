@@ -1,0 +1,12 @@
+# GitHub Actions だけ Dependabot で更新する。actions を上げる PR で .github/workflows/actions.lock
+# (gh actions-lock) も再生成されるため。それ以外は Renovate (renovate.json) が更新する
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci

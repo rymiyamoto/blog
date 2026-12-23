@@ -148,3 +148,65 @@ export function checkReleaseAge(renovateJson: string, workspaceYaml: string): Ch
   }
   return { ok: true, message: `一致: ${detail}` };
 }
+
+// matchUpdateTypes が lockFileMaintenance に当たらないと言い切れるか。Renovate は要素を glob (大文字と
+// 小文字を区別しない)・正規表現として読むので、否定 (!major)・glob (*、lock*)・正規表現 (/^lock/)・大文字違い
+// (LockFileMaintenance) は lockFileMaintenance にも当たりうる。英字だけの字面どおりの更新の種類を並べ、
+// 大文字と小文字を区別せずに lockFileMaintenance を含まないときだけ当たらないとみなす。
+// 空の matchUpdateTypes は何にも当たらず、ルールとして意味が無いので書き間違いとして落とす。
+function excludesLockFileMaintenance(types: unknown): boolean {
+  if (!Array.isArray(types) || types.length === 0) {
+    return false;
+  }
+  return types.every(
+    (type) =>
+      typeof type === "string" &&
+      /^[A-Za-z]+$/.test(type) &&
+      type.toLowerCase() !== "lockfilemaintenance",
+  );
+}
+
+// lockfile の作り直し (lockFileMaintenance) には版の公開日が無く、全体の minimumReleaseAge を引き継ぐと
+// renovate/stability-days が保留のまま残る (PR が作られないこともある) ので、待たない設定のままかを確かめる。
+// Renovate は lockFileMaintenance の設定の後に packageRules を当てるので、matchUpdateTypes で
+// lockFileMaintenance を外していないルールが minimumReleaseAge を持つと上書きされる。ほかの match* でも
+// 外れうるが、Renovate の照合を写さずに済むよう matchUpdateTypes だけで判断する。
+export function checkLockFileMaintenanceAge(renovateJson: string): CheckResult {
+  let config: unknown;
+  try {
+    config = JSON.parse(renovateJson);
+  } catch (err) {
+    return { ok: false, message: `renovate.json を JSON として読めない: ${(err as Error).message}` };
+  }
+  const lockFileMaintenance = (config as { lockFileMaintenance?: unknown } | null)
+    ?.lockFileMaintenance;
+  const age = (lockFileMaintenance as { minimumReleaseAge?: unknown } | null | undefined)
+    ?.minimumReleaseAge;
+  if (age !== null) {
+    return {
+      ok: false,
+      message: `renovate.json の lockFileMaintenance.minimumReleaseAge が null でない: ${JSON.stringify(age) ?? "無し"}`,
+    };
+  }
+
+  const rules = (config as { packageRules?: unknown }).packageRules;
+  if (Array.isArray(rules)) {
+    for (const [i, rule] of rules.entries()) {
+      const { minimumReleaseAge: ruleAge, matchUpdateTypes: types } = (rule ?? {}) as {
+        minimumReleaseAge?: unknown;
+        matchUpdateTypes?: unknown;
+      };
+      if (ruleAge === undefined || ruleAge === null) {
+        continue;
+      }
+      if (excludesLockFileMaintenance(types)) {
+        continue;
+      }
+      return {
+        ok: false,
+        message: `renovate.json の packageRules[${i}] の minimumReleaseAge ${JSON.stringify(ruleAge)} が lockFileMaintenance にも当たる。matchUpdateTypes で lockFileMaintenance 以外の更新の種類 (major など。大文字と小文字の違いは同じとみなす) を字面どおりに並べて絞る`,
+      };
+    }
+  }
+  return { ok: true, message: "lockFileMaintenance は待たない (minimumReleaseAge: null)" };
+}

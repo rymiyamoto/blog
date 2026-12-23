@@ -9,7 +9,7 @@
     "gen": "pnpm gen:link && pnpm gen:page",
     "dev": "pnpm gen && vitepress dev docs --host",
     "build": "pnpm gen && vitepress build docs",
-    "test": "node --test scripts/lib/*.test.ts"
+    "test": "node --test scripts/lib/run-tests.test.ts && node scripts/run-tests.ts 'scripts/lib/*.test.ts'"
   },
   "devDependencies": {
     "@types/node": "26.6.5",

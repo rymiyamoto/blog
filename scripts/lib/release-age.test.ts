@@ -225,6 +225,10 @@ describe("checkReleaseAge", () => {
 describe("checkLockFileMaintenanceAge", () => {
   const renovate = (lockFileMaintenance: unknown, packageRules?: unknown) =>
     JSON.stringify({ minimumReleaseAge: "7 days", lockFileMaintenance, packageRules });
+  // lockFileMaintenance は待たない設定にして、ほかのキーだけを変える
+  const withNull = (config: Record<string, unknown>) =>
+    JSON.stringify({ lockFileMaintenance: { minimumReleaseAge: null }, ...config });
+  const presets = ["config:recommended", ":semanticCommits", ":semanticCommitTypeAll(chore)"];
   const cases: { name: string; renovateJson: string; ok: boolean; message?: RegExp }[] = [
     {
       name: "null なら通る",
@@ -342,6 +346,153 @@ describe("checkLockFileMaintenanceAge", () => {
         { matchUpdateTypes: ["pin", "digest", "pinDigest", "major"], minimumReleaseAge: "3 days" },
       ]),
       ok: true,
+    },
+    ...(
+      [
+        [0, /packageRules\[0\] の stabilityDays 0 が lockFileMaintenance にも当たる/],
+        [null, undefined],
+        [3, /packageRules\[0\] の stabilityDays 3 が lockFileMaintenance にも当たる/],
+      ] as [unknown, RegExp | undefined][]
+    ).map(([days, message]) => ({
+      name: `ルールの stabilityDays: ${JSON.stringify(days)}`,
+      renovateJson: renovate({ minimumReleaseAge: null }, [{ stabilityDays: days }]),
+      ok: message === undefined,
+      message,
+    })),
+    {
+      name: "ルールの stabilityDays も matchUpdateTypes で絞れば当たらない",
+      renovateJson: renovate({ minimumReleaseAge: null }, [
+        { matchUpdateTypes: ["major"], stabilityDays: 14 },
+      ]),
+      ok: true,
+    },
+    ...(
+      [
+        [0, /lockFileMaintenance.stabilityDays 0 が lockFileMaintenance を待たせる/],
+        [null, undefined],
+        [3, /lockFileMaintenance.stabilityDays 3 が lockFileMaintenance を待たせる/],
+      ] as [unknown, RegExp | undefined][]
+    ).map(([days, message]) => ({
+      name: `lockFileMaintenance.stabilityDays: ${JSON.stringify(days)}`,
+      renovateJson: renovate({ minimumReleaseAge: null, stabilityDays: days }),
+      ok: message === undefined,
+      message,
+    })),
+    ...["npm", "pnpm", "dockerfile", "github-actions"].flatMap((manager) => [
+      {
+        name: `${manager} の matchUpdateTypes の無いルールが期間を持つ`,
+        renovateJson: withNull({
+          [manager]: {
+            packageRules: [{ matchUpdateTypes: ["major"] }, { minimumReleaseAge: "3 days" }],
+          },
+        }),
+        ok: false,
+        message: new RegExp(
+          `${manager}\\.packageRules\\[1\\] の minimumReleaseAge "3 days" が lockFileMaintenance にも当たる`,
+        ),
+      },
+      {
+        name: `${manager} の matchUpdateTypes で絞ったルールは当たらない`,
+        renovateJson: withNull({
+          [manager]: {
+            packageRules: [{ matchUpdateTypes: ["major"], minimumReleaseAge: "3 days" }],
+          },
+        }),
+        ok: true,
+      },
+    ]),
+    {
+      name: "マネージャーのルールの stabilityDays",
+      renovateJson: withNull({ npm: { packageRules: [{ stabilityDays: 3 }] } }),
+      ok: false,
+      message: /npm\.packageRules\[0\] の stabilityDays 3/,
+    },
+    {
+      name: "マネージャーの lockFileMaintenance に期間",
+      renovateJson: withNull({ npm: { lockFileMaintenance: { minimumReleaseAge: "3 days" } } }),
+      ok: false,
+      message: /npm\.lockFileMaintenance\.minimumReleaseAge "3 days" が lockFileMaintenance を待たせる/,
+    },
+    {
+      name: "マネージャーの lockFileMaintenance に stabilityDays",
+      renovateJson: withNull({ pnpm: { lockFileMaintenance: { stabilityDays: 3 } } }),
+      ok: false,
+      message: /pnpm\.lockFileMaintenance\.stabilityDays 3/,
+    },
+    {
+      name: "マネージャーの lockFileMaintenance が null・無しなら通る",
+      renovateJson: withNull({
+        npm: { lockFileMaintenance: { minimumReleaseAge: null, stabilityDays: null } },
+        pnpm: { lockFileMaintenance: { enabled: true } },
+        dockerfile: { enabled: true },
+      }),
+      ok: true,
+    },
+    {
+      name: "lockFileMaintenance の中の packageRules も見る",
+      renovateJson: JSON.stringify({
+        lockFileMaintenance: {
+          minimumReleaseAge: null,
+          packageRules: [{ minimumReleaseAge: "3 days" }],
+        },
+      }),
+      ok: false,
+      message: /lockFileMaintenance\.packageRules\[0\] の minimumReleaseAge/,
+    },
+    {
+      name: "vulnerabilityAlerts は lockFileMaintenance に当たらないので見ない",
+      renovateJson: withNull({
+        vulnerabilityAlerts: {
+          minimumReleaseAge: "2 days",
+          lockFileMaintenance: { minimumReleaseAge: "2 days" },
+          packageRules: [{ minimumReleaseAge: "2 days" }],
+        },
+      }),
+      ok: true,
+    },
+    { name: "いまの extends は通る", renovateJson: withNull({ extends: presets }), ok: true },
+    {
+      name: "文字列 1 つの extends も通る",
+      renovateJson: withNull({ extends: "config:recommended" }),
+      ok: true,
+    },
+    { name: "空の extends は通る", renovateJson: withNull({ extends: [] }), ok: true },
+    {
+      name: "config:best-practices を足した",
+      renovateJson: withNull({ extends: [...presets, "config:best-practices"] }),
+      ok: false,
+      message:
+        /extends の "config:best-practices" は確かめていないプリセット。.*KNOWN_PRESETS に足す$/,
+    },
+    {
+      name: "文字列 1 つの知らない extends",
+      renovateJson: withNull({ extends: "config:best-practices" }),
+      ok: false,
+      message: /extends の "config:best-practices" は確かめていない/,
+    },
+    {
+      name: "引数だけ違うプリセット",
+      renovateJson: withNull({ extends: [":semanticCommitTypeAll(fix)"] }),
+      ok: false,
+      message: /":semanticCommitTypeAll\(fix\)" は確かめていない/,
+    },
+    {
+      name: "配列でも文字列でもない extends",
+      renovateJson: withNull({ extends: { preset: "config:recommended" } }),
+      ok: false,
+      message: /extends の \{"preset":"config:recommended"\} は確かめていない/,
+    },
+    {
+      name: "マネージャーの中の extends",
+      renovateJson: withNull({ npm: { extends: ["config:best-practices"] } }),
+      ok: false,
+      message: /npm\.extends の "config:best-practices"/,
+    },
+    {
+      name: "packageRules の中の extends",
+      renovateJson: withNull({ packageRules: [{ extends: ["config:best-practices"] }] }),
+      ok: false,
+      message: /packageRules\[0\]\.extends の "config:best-practices"/,
     },
     {
       name: "renovate.json が JSON でない",

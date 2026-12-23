@@ -166,11 +166,25 @@ function excludesLockFileMaintenance(types: unknown): boolean {
   );
 }
 
+// extends に書いてよいプリセット。プリセットの中身は Renovate が取ってきて展開するまで分からず、ここでは
+// 展開しないので、中身を確かめたものだけを並べる。
+const KNOWN_PRESETS: readonly string[] = [
+  "config:recommended",
+  ":semanticCommits",
+  ":semanticCommitTypeAll(chore)",
+];
+
+// 待つ期間を表すキー。stabilityDays は古い名前で、Renovate は読み込むときに minimumReleaseAge に書き換える
+// (lib/config/migrations/custom/stability-days-migration.ts)。書き換えは minimumReleaseAge が null か無いときに
+// 起きるので、minimumReleaseAge: null と並べて書いても stabilityDays の側が勝つ。
+const AGE_KEYS = ["minimumReleaseAge", "stabilityDays"] as const;
+
 // lockfile の作り直し (lockFileMaintenance) には版の公開日が無く、全体の minimumReleaseAge を引き継ぐと
 // renovate/stability-days が保留のまま残る (PR が作られないこともある) ので、待たない設定のままかを確かめる。
 // Renovate は lockFileMaintenance の設定の後に packageRules を当てるので、matchUpdateTypes で
 // lockFileMaintenance を外していないルールが minimumReleaseAge を持つと上書きされる。ほかの match* でも
 // 外れうるが、Renovate の照合を写さずに済むよう matchUpdateTypes だけで判断する。
+// マネージャーごとの設定と古いキー (stabilityDays) も同じに見て、extends は KNOWN_PRESETS にあるものだけを許す。
 export function checkLockFileMaintenanceAge(renovateJson: string): CheckResult {
   let config: unknown;
   try {
@@ -178,10 +192,16 @@ export function checkLockFileMaintenanceAge(renovateJson: string): CheckResult {
   } catch (err) {
     return { ok: false, message: `renovate.json を JSON として読めない: ${(err as Error).message}` };
   }
-  const lockFileMaintenance = (config as { lockFileMaintenance?: unknown } | null)
-    ?.lockFileMaintenance;
-  const age = (lockFileMaintenance as { minimumReleaseAge?: unknown } | null | undefined)
-    ?.minimumReleaseAge;
+
+  const preset = unknownPreset(config, "");
+  if (preset !== null) {
+    return {
+      ok: false,
+      message: `renovate.json の ${preset.path} の ${JSON.stringify(preset.value)} は確かめていないプリセット。プリセットが lockFileMaintenance を待つ設定に戻さないことを確かめてから、scripts/lib/release-age.ts の KNOWN_PRESETS に足す`,
+    };
+  }
+
+  const age = field(field(config, "lockFileMaintenance"), "minimumReleaseAge");
   if (age !== null) {
     return {
       ok: false,
@@ -189,24 +209,101 @@ export function checkLockFileMaintenanceAge(renovateJson: string): CheckResult {
     };
   }
 
-  const rules = (config as { packageRules?: unknown }).packageRules;
-  if (Array.isArray(rules)) {
+  for (const [path, scope] of scopes(config)) {
+    const prefix = path === "" ? "" : `${path}.`;
+    for (const key of AGE_KEYS) {
+      const value = field(field(scope, "lockFileMaintenance"), key);
+      if (value !== undefined && value !== null) {
+        return {
+          ok: false,
+          message: `renovate.json の ${prefix}lockFileMaintenance.${key} ${JSON.stringify(value)} が lockFileMaintenance を待たせることがある。消すか null にする`,
+        };
+      }
+    }
+    const rules = field(scope, "packageRules");
+    if (!Array.isArray(rules)) {
+      continue;
+    }
     for (const [i, rule] of rules.entries()) {
-      const { minimumReleaseAge: ruleAge, matchUpdateTypes: types } = (rule ?? {}) as {
-        minimumReleaseAge?: unknown;
-        matchUpdateTypes?: unknown;
-      };
-      if (ruleAge === undefined || ruleAge === null) {
+      if (excludesLockFileMaintenance(field(rule, "matchUpdateTypes"))) {
         continue;
       }
-      if (excludesLockFileMaintenance(types)) {
-        continue;
+      for (const key of AGE_KEYS) {
+        const ruleAge = field(rule, key);
+        if (ruleAge === undefined || ruleAge === null) {
+          continue;
+        }
+        return {
+          ok: false,
+          message: `renovate.json の ${prefix}packageRules[${i}] の ${key} ${JSON.stringify(ruleAge)} が lockFileMaintenance にも当たる。matchUpdateTypes で lockFileMaintenance 以外の更新の種類 (major など。大文字と小文字の違いは同じとみなす) を字面どおりに並べて絞る`,
+        };
       }
-      return {
-        ok: false,
-        message: `renovate.json の packageRules[${i}] の minimumReleaseAge ${JSON.stringify(ruleAge)} が lockFileMaintenance にも当たる。matchUpdateTypes で lockFileMaintenance 以外の更新の種類 (major など。大文字と小文字の違いは同じとみなす) を字面どおりに並べて絞る`,
-      };
     }
   }
   return { ok: true, message: "lockFileMaintenance は待たない (minimumReleaseAge: null)" };
+}
+
+// packageRules と lockFileMaintenance を見る場所。全体 ("") と、値がオブジェクトのトップレベルのキー。
+// マネージャーごとの設定 ("npm": { "packageRules": [...] } など) は全体に重ねて当たり、packageRules は全体の
+// 後ろに足される (lib/config/index.ts の getManagerConfig)。マネージャーの名前は Renovate の版で増えるので、
+// 名前で選ばずにオブジェクトをすべて見る。vulnerabilityAlerts は脆弱性の更新にだけ重なり
+// (lib/workers/repository/updates/flatten.ts)、lockFileMaintenance には当たらないので外す。
+function scopes(config: unknown): [string, unknown][] {
+  const found: [string, unknown][] = [["", config]];
+  if (typeof config !== "object" || config === null) {
+    return found;
+  }
+  for (const [key, value] of Object.entries(config)) {
+    if (key === "vulnerabilityAlerts") {
+      continue;
+    }
+    if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+      found.push([key, value]);
+    }
+  }
+  return found;
+}
+
+// どの深さの extends も見て、KNOWN_PRESETS に無いものを返す。無ければ null。
+// Renovate は文字列 1 つの extends も配列とみなす。
+function unknownPreset(node: unknown, path: string): { path: string; value: unknown } | null {
+  if (Array.isArray(node)) {
+    for (const [i, item] of node.entries()) {
+      const found = unknownPreset(item, `${path}[${i}]`);
+      if (found !== null) {
+        return found;
+      }
+    }
+    return null;
+  }
+  if (typeof node !== "object" || node === null) {
+    return null;
+  }
+  for (const [key, value] of Object.entries(node)) {
+    const keyPath = path === "" ? key : `${path}.${key}`;
+    if (key === "extends") {
+      const presets = typeof value === "string" ? [value] : value;
+      if (!Array.isArray(presets)) {
+        return { path: keyPath, value };
+      }
+      for (const preset of presets) {
+        if (typeof preset !== "string" || !KNOWN_PRESETS.includes(preset)) {
+          return { path: keyPath, value: preset };
+        }
+      }
+      continue;
+    }
+    const found = unknownPreset(value, keyPath);
+    if (found !== null) {
+      return found;
+    }
+  }
+  return null;
+}
+
+function field(obj: unknown, key: string): unknown {
+  if (typeof obj !== "object" || obj === null) {
+    return undefined;
+  }
+  return (obj as Record<string, unknown>)[key];
 }

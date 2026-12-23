@@ -18,10 +18,12 @@
   },
   "customManagers": [
     {
-      "description": "Dockerfile の npm install -g pnpm@x.y.z は既定の dockerfile マネージャーでは拾われないので拾う。",
+      "description": "Dockerfile の npm install -g pnpm@x.y.z は既定の dockerfile マネージャーでは拾われないので拾う。npm i・--global・空白の数・行継続 (\\ と改行) の違いを許し、# で始まるコメント行は外す。-rc.1 などのプレリリースも版に含め、版の後ろが空白・;・&・|・\\・ファイルの終わりでなければ当てない (前だけ当たって壊れた版に書き換えないため)。Renovate は matchStrings に m フラグを付けないので、行頭と行末は (?m:^)・(?m:$) で表す。scripts/check-renovate.ts pnpm-version も同じ regex で Dockerfile を読む。",
       "customType": "regex",
       "managerFilePatterns": ["/(^|/)Dockerfile$/"],
-      "matchStrings": ["npm install -g pnpm@(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "matchStrings": [
+        "(?m:^)[^#\\n]*?\\bnpm(?:[ \\t]|\\\\\\r?\\n)+(?:install|i|add)(?:[ \\t]|\\\\\\r?\\n)+(?:-[^\\s\\\\]+(?:[ \\t]|\\\\\\r?\\n)+)*?(?:-g|--global)(?:[ \\t]|\\\\\\r?\\n)+(?:-[^\\s\\\\]+(?:[ \\t]|\\\\\\r?\\n)+)*?pnpm@(?<currentValue>\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?)(?:(?m:$)|[ \\t\\r;&|\\\\])"
+      ],
       "depNameTemplate": "pnpm",
       "datasourceTemplate": "npm"
     }

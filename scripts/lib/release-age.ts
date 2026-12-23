@@ -1,0 +1,150 @@
+// renovate.json の vulnerabilityAlerts.minimumReleaseAge と pnpm-workspace.yaml の minimumReleaseAge が
+// 同じ長さかを確かめる。Renovate の脆弱性の更新がこれより早く PR を作ると、pnpm が新しすぎる版を拒んで
+// lockfile を作れない。
+
+const SECOND_MS = 1000;
+const MINUTE_MS = 60 * SECOND_MS;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+const WEEK_MS = 7 * DAY_MS;
+const YEAR_MS = 365.25 * DAY_MS;
+
+// renovate@45.49.8 の lib/util/pretty-time.ts の toMs と、その中で使う ms@2.1.3 の parse を写したもの。
+// Renovate は読めない値を 0 (待たない) として黙って進めるので、ここでは null を返して検査を落とす。
+const splitRegex = /(?<part>.*?[a-z]+)/;
+const monthRegex = /^(?<months>\d+)\s*(?:months?|M)$/;
+const msRegex =
+  /^(-?(?:\d+)?\.?\d+) *(milliseconds?|msecs?|ms|seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w|years?|yrs?|y)?$/i;
+
+function msParse(spec: string): number | undefined {
+  if (spec.length > 100) {
+    return undefined;
+  }
+  const match = msRegex.exec(spec);
+  if (!match) {
+    return undefined;
+  }
+  const n = Number.parseFloat(match[1]);
+  switch ((match[2] ?? "ms").toLowerCase()) {
+    case "years":
+    case "year":
+    case "yrs":
+    case "yr":
+    case "y":
+      return n * YEAR_MS;
+    case "weeks":
+    case "week":
+    case "w":
+      return n * WEEK_MS;
+    case "days":
+    case "day":
+    case "d":
+      return n * DAY_MS;
+    case "hours":
+    case "hour":
+    case "hrs":
+    case "hr":
+    case "h":
+      return n * HOUR_MS;
+    case "minutes":
+    case "minute":
+    case "mins":
+    case "min":
+    case "m":
+      return n * MINUTE_MS;
+    case "seconds":
+    case "second":
+    case "secs":
+    case "sec":
+    case "s":
+      return n * SECOND_MS;
+    default:
+      return n;
+  }
+}
+
+export function renovateDurationToMs(time: string): number | null {
+  const specs = time
+    .split(splitRegex)
+    .map((x) => x.trim())
+    .filter((x) => x.length > 0)
+    .map((spec) => spec.replace(monthRegex, (_, months: string) => `${Number(months) * 30} days`));
+  if (specs.length === 0) {
+    return null;
+  }
+  let total = 0;
+  for (const spec of specs) {
+    const millis = msParse(spec);
+    if (millis === undefined || Number.isNaN(millis)) {
+      return null;
+    }
+    total += millis;
+  }
+  return total;
+}
+
+export type CheckResult = { ok: true; message: string } | { ok: false; message: string };
+
+function readVulnerabilityAlertsAge(renovateJson: string): { ms: number; raw: string } | string {
+  let config: unknown;
+  try {
+    config = JSON.parse(renovateJson);
+  } catch (err) {
+    return `renovate.json を JSON として読めない: ${(err as Error).message}`;
+  }
+  const alerts = (config as { vulnerabilityAlerts?: unknown } | null)?.vulnerabilityAlerts;
+  if (typeof alerts !== "object" || alerts === null) {
+    return "renovate.json に vulnerabilityAlerts が無い";
+  }
+  const raw = (alerts as { minimumReleaseAge?: unknown }).minimumReleaseAge;
+  if (raw === undefined) {
+    return "renovate.json に vulnerabilityAlerts.minimumReleaseAge が無い";
+  }
+  if (typeof raw !== "string") {
+    return `renovate.json の vulnerabilityAlerts.minimumReleaseAge が文字列でない: ${JSON.stringify(raw)}`;
+  }
+  const ms = renovateDurationToMs(raw);
+  if (ms === null) {
+    return `renovate.json の vulnerabilityAlerts.minimumReleaseAge を Renovate の規則で読めない: ${JSON.stringify(raw)}`;
+  }
+  return { ms, raw };
+}
+
+// YAML の解析器を入れずに済ませるため、最上位の `minimumReleaseAge: <整数>` の行だけを読む。
+// それ以外の書き方 (引用符・フロー形式・アンカーなど) は読めないものとして落とす。
+const workspaceLineRegex = /^minimumReleaseAge[ \t]*:(?<value>.*)$/gm;
+
+function readPnpmMinutes(workspaceYaml: string): { minutes: number } | string {
+  const lines = [...workspaceYaml.matchAll(workspaceLineRegex)];
+  if (lines.length === 0) {
+    return "pnpm-workspace.yaml の最上位に minimumReleaseAge が無い";
+  }
+  if (lines.length > 1) {
+    return "pnpm-workspace.yaml に minimumReleaseAge が複数ある";
+  }
+  const value = (lines[0].groups?.value ?? "").replace(/(^|[ \t])#.*$/, "").trim();
+  if (value === "" || value === "~" || value === "null") {
+    return "pnpm-workspace.yaml の minimumReleaseAge が null";
+  }
+  if (!/^\d+$/.test(value)) {
+    return `pnpm-workspace.yaml の minimumReleaseAge を分の整数として読めない: ${JSON.stringify(value)}`;
+  }
+  return { minutes: Number(value) };
+}
+
+export function checkReleaseAge(renovateJson: string, workspaceYaml: string): CheckResult {
+  const renovate = readVulnerabilityAlertsAge(renovateJson);
+  if (typeof renovate === "string") {
+    return { ok: false, message: renovate };
+  }
+  const pnpm = readPnpmMinutes(workspaceYaml);
+  if (typeof pnpm === "string") {
+    return { ok: false, message: pnpm };
+  }
+  const pnpmMs = pnpm.minutes * MINUTE_MS;
+  const detail = `renovate.json の vulnerabilityAlerts.minimumReleaseAge ${JSON.stringify(renovate.raw)} (${renovate.ms / MINUTE_MS} 分)、pnpm-workspace.yaml の minimumReleaseAge ${pnpm.minutes} 分`;
+  if (renovate.ms !== pnpmMs) {
+    return { ok: false, message: `長さが違う: ${detail}` };
+  }
+  return { ok: true, message: `一致: ${detail}` };
+}

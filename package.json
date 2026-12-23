@@ -8,7 +8,8 @@
     "gen:link": "NODE_OPTIONS='-r tsconfig-paths/register' TS_NODE_PROJECT=docs/tsconfig.json tsx --tsconfig docs/tsconfig.json docs/src/scripts/autoLinkPages.ts",
     "gen": "pnpm gen:link && pnpm gen:page",
     "dev": "pnpm gen && vitepress dev docs --host",
-    "build": "pnpm gen && vitepress build docs"
+    "build": "pnpm gen && vitepress build docs",
+    "test": "node --test scripts/lib/*.test.ts"
   },
   "devDependencies": {
     "@types/node": "26.6.5",

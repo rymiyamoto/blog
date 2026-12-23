@@ -61,7 +61,8 @@ jobs:
       - uses: actions/setup-node@v7.2.0
         with:
           node-version: ${{ needs.node-version.outputs.version }}
-      - run: node --test scripts/lib/*.test.ts
+      # node --test はテストのファイルやテストが 0 件でも成功するので、数えて落とす scripts/run-tests.ts で走らせる
+      - run: node scripts/run-tests.ts "scripts/lib/*.test.ts"
 
   release-age:
     name: Check minimumReleaseAge

@@ -184,7 +184,7 @@ const AGE_KEYS = ["minimumReleaseAge", "stabilityDays"] as const;
 // Renovate は lockFileMaintenance の設定の後に packageRules を当てるので、matchUpdateTypes で
 // lockFileMaintenance を外していないルールが minimumReleaseAge を持つと上書きされる。ほかの match* でも
 // 外れうるが、Renovate の照合を写さずに済むよう matchUpdateTypes だけで判断する。
-// マネージャーごとの設定と古いキー (stabilityDays) も同じに見て、extends は KNOWN_PRESETS にあるものだけを許す。
+// どの深さの packageRules・lockFileMaintenance と古いキー (stabilityDays) も同じに見て、extends は KNOWN_PRESETS にあるものだけを許す。
 export function checkLockFileMaintenanceAge(renovateJson: string): CheckResult {
   let config: unknown;
   try {
@@ -209,74 +209,114 @@ export function checkLockFileMaintenanceAge(renovateJson: string): CheckResult {
     };
   }
 
-  for (const [path, scope] of scopes(config)) {
-    const prefix = path === "" ? "" : `${path}.`;
-    const scopeAge = lockFileMaintenanceAge(scope, prefix);
-    if (scopeAge !== null) {
-      return scopeAge;
+  return (
+    findWait(config, "") ?? {
+      ok: true,
+      message: "lockFileMaintenance は待たない (minimumReleaseAge: null)",
     }
-    const rules = field(scope, "packageRules");
-    if (!Array.isArray(rules)) {
-      continue;
-    }
-    for (const [i, rule] of rules.entries()) {
-      // ルールの lockFileMaintenance は、lockFileMaintenance の設定に重ねた後でもう一度重なる
-      // (lib/workers/repository/updates/flatten.ts)。matchUpdateTypes で絞っていても見る
-      const ruleLockFileAge = lockFileMaintenanceAge(rule, `${prefix}packageRules[${i}].`);
-      if (ruleLockFileAge !== null) {
-        return ruleLockFileAge;
-      }
-      if (excludesLockFileMaintenance(field(rule, "matchUpdateTypes"))) {
-        continue;
-      }
-      for (const key of AGE_KEYS) {
-        const ruleAge = field(rule, key);
-        if (ruleAge === undefined || ruleAge === null) {
-          continue;
-        }
-        return {
-          ok: false,
-          message: `renovate.json の ${prefix}packageRules[${i}] の ${key} ${JSON.stringify(ruleAge)} が lockFileMaintenance にも当たる。matchUpdateTypes で lockFileMaintenance 以外の更新の種類 (major など。大文字と小文字の違いは同じとみなす) を字面どおりに並べて絞る`,
-        };
-      }
-    }
-  }
-  return { ok: true, message: "lockFileMaintenance は待たない (minimumReleaseAge: null)" };
+  );
 }
 
-// obj.lockFileMaintenance に待つ期間が書いてあれば、落とす理由を返す。null か無ければ null。
-function lockFileMaintenanceAge(obj: unknown, prefix: string): CheckResult | null {
-  for (const key of AGE_KEYS) {
-    const value = field(field(obj, "lockFileMaintenance"), key);
-    if (value !== undefined && value !== null) {
-      return {
-        ok: false,
-        message: `renovate.json の ${prefix}lockFileMaintenance.${key} ${JSON.stringify(value)} が lockFileMaintenance を待たせることがある。消すか null にする`,
-      };
+type Failure = { ok: false; message: string };
+
+const join = (path: string, key: string) => (path === "" ? key : `${path}.${key}`);
+
+// どの深さの packageRules と lockFileMaintenance も見て、lockFileMaintenance を待たせうるものを返す。
+// マネージャーごとの設定 (npm など) は全体に重なり、lockFileMaintenance の中の packageRules も
+// lockFileMaintenance の更新に当たるので、場所で絞らない。vulnerabilityAlerts は脆弱性の更新にだけ
+// 重なる (lib/workers/repository/updates/flatten.ts) ので外す。packageRules 以外の配列の中は Renovate が
+// 設定として重ねないので見ない。
+function findWait(node: unknown, path: string): Failure | null {
+  if (typeof node !== "object" || node === null || Array.isArray(node)) {
+    return null;
+  }
+  for (const [key, value] of Object.entries(node)) {
+    if (key === "vulnerabilityAlerts") {
+      continue;
+    }
+    const keyPath = join(path, key);
+    let found: Failure | null = null;
+    if (key === "packageRules" && Array.isArray(value)) {
+      for (const [i, rule] of value.entries()) {
+        found = findRuleWait(rule, `${keyPath}[${i}]`);
+        if (found !== null) {
+          break;
+        }
+      }
+    } else {
+      if (key === "lockFileMaintenance") {
+        found = lockFileMaintenanceWait(value, keyPath);
+      }
+      found ??= findWait(value, keyPath);
+    }
+    if (found !== null) {
+      return found;
     }
   }
   return null;
 }
 
-// packageRules と lockFileMaintenance を見る場所。全体 ("") と、値がオブジェクトのトップレベルのキー。
-// マネージャーごとの設定 ("npm": { "packageRules": [...] } など) は全体に重ねて当たり、packageRules は全体の
-// 後ろに足される (lib/config/index.ts の getManagerConfig)。マネージャーの名前は Renovate の版で増えるので、
-// 名前で選ばずにオブジェクトをすべて見る。vulnerabilityAlerts は脆弱性の更新にだけ重なり
-// (lib/workers/repository/updates/flatten.ts)、lockFileMaintenance には当たらないので外す。
-function scopes(config: unknown): [string, unknown][] {
-  const found: [string, unknown][] = [["", config]];
-  if (typeof config !== "object" || config === null) {
-    return found;
+// 入れ子の packageRules は、Renovate が読み込むときに外のルールへ内のルールを重ねて (内が勝つ) 平らにし、
+// 外のルールは残さない (lib/config/migration.ts)。matchUpdateTypes も内に無ければ外のものを引き継ぐ。
+// lockFileMaintenance の更新に当たらないルールは、中の lockFileMaintenance も当たらない。
+function findRuleWait(rule: unknown, path: string): Failure | null {
+  const nested = field(rule, "packageRules");
+  if (Array.isArray(nested)) {
+    for (const [i, inner] of nested.entries()) {
+      const found = findRuleWait(flattenRule(rule, inner), `${path}.packageRules[${i}]`);
+      if (found !== null) {
+        return found;
+      }
+    }
+    return null;
   }
-  for (const [key, value] of Object.entries(config)) {
-    if (key === "vulnerabilityAlerts") {
+  if (excludesLockFileMaintenance(field(rule, "matchUpdateTypes"))) {
+    return null;
+  }
+  for (const key of AGE_KEYS) {
+    const ruleAge = field(rule, key);
+    if (ruleAge === undefined || ruleAge === null) {
       continue;
     }
-    if (typeof value === "object" && value !== null && !Array.isArray(value)) {
-      found.push([key, value]);
+    return {
+      ok: false,
+      message: `renovate.json の ${path} の ${key} ${JSON.stringify(ruleAge)} が lockFileMaintenance にも当たる。matchUpdateTypes で lockFileMaintenance 以外の更新の種類 (major など。大文字と小文字の違いは同じとみなす) を字面どおりに並べて絞る`,
+    };
+  }
+  return findWait(rule, path);
+}
+
+// 外と内の lockFileMaintenance は、Renovate が中身ごとに重ねるので両方の値を残す。
+function flattenRule(outer: unknown, inner: unknown): Record<string, unknown> {
+  const o = (typeof outer === "object" && outer !== null ? outer : {}) as Record<string, unknown>;
+  const i = (typeof inner === "object" && inner !== null ? inner : {}) as Record<string, unknown>;
+  const { packageRules: _, ...rest } = o;
+  const merged: Record<string, unknown> = { ...rest, ...i };
+  const outerLfm = field(o, "lockFileMaintenance");
+  const innerLfm = field(i, "lockFileMaintenance");
+  if (
+    typeof outerLfm === "object" &&
+    outerLfm !== null &&
+    typeof innerLfm === "object" &&
+    innerLfm !== null
+  ) {
+    merged.lockFileMaintenance = { ...outerLfm, ...innerLfm };
+  }
+  return merged;
+}
+
+// 待つ期間が書いてあれば、落とす理由を返す。null か無ければ null。
+function lockFileMaintenanceWait(lockFileMaintenance: unknown, path: string): Failure | null {
+  for (const key of AGE_KEYS) {
+    const value = field(lockFileMaintenance, key);
+    if (value !== undefined && value !== null) {
+      return {
+        ok: false,
+        message: `renovate.json の ${path}.${key} ${JSON.stringify(value)} が lockFileMaintenance を待たせることがある。消すか null にする`,
+      };
     }
   }
-  return found;
+  return null;
 }
 
 // どの深さの extends も見て、KNOWN_PRESETS に無いものを返す。無ければ null。

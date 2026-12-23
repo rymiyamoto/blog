@@ -62,6 +62,8 @@ jobs:
         with:
           node-version: ${{ needs.node-version.outputs.version }}
           package-manager-cache: false
+      # run-tests.ts が失敗を見逃すように壊れても気づけるよう、run-tests.ts 自身のテストは先に node --test だけで走らせる
+      - run: node --test scripts/lib/run-tests.test.ts
       # node --test はテストのファイルやテストが 0 件でも成功するので、数えて落とす scripts/run-tests.ts で走らせる
       - run: node scripts/run-tests.ts "scripts/lib/*.test.ts"
 

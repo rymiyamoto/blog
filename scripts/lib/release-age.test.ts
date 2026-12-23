@@ -321,11 +321,14 @@ describe("checkLockFileMaintenanceAge", () => {
         ["/.*/"],
         ["lock*"],
         ["lockFileMaint?nance"],
+        ["LockFileMaintenance"],
+        ["lockfilemaintenance"],
+        ["major", "lockFileMAINTENANCE"],
         ["major", "!minor"],
         [1],
       ] as unknown[][]
     ).map((types) => ({
-      name: `matchUpdateTypes ${JSON.stringify(types)} は字面どおりでないので lockFileMaintenance に当たりうる`,
+      name: `matchUpdateTypes ${JSON.stringify(types)} は lockFileMaintenance に当たりうる`,
       renovateJson: renovate({ minimumReleaseAge: null }, [
         { matchUpdateTypes: types, minimumReleaseAge: "3 days" },
       ]),

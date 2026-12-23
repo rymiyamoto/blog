@@ -10,12 +10,3 @@ WORKDIR /workspace
 FROM base AS dev
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install
-
-FROM dev AS builder
-COPY . .
-RUN pnpm run build
-
-FROM nginx:alpine AS prod
-COPY --from=builder /workspace/docs/.vitepress/dist /usr/share/nginx/html
-EXPOSE 80
-CMD ["nginx", "-g", "daemon off;"]

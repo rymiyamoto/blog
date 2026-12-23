@@ -1,0 +1,65 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "rymiyamoto/pandam-slide に揃えた設定。npm パッケージ・pnpm (package.json の packageManager と Dockerfile の npm install -g)・Dockerfile の node イメージを Renovate が更新する。Dockerfile の nginx:alpine はタグに版がないので Renovate は更新しない。GitHub Actions がなく PR の上で検査が走らないので automerge はしない。脆弱性の更新も pnpm-workspace.yaml の minimumReleaseAge (2 日) と同じだけ待つ。待たないと pnpm が新しすぎる版を拒んで lockfile を作れない。",
+  "extends": ["config:recommended", ":semanticCommits", ":semanticCommitTypeAll(chore)"],
+  "timezone": "Asia/Tokyo",
+  "schedule": ["* 0-12 * * 1"],
+  "labels": ["dependencies"],
+  "prConcurrentLimit": 5,
+  "prHourlyLimit": 0,
+  "minimumReleaseAge": "7 days",
+  "internalChecksFilter": "strict",
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "labels": ["dependencies", "security"],
+    "minimumReleaseAge": "2 days",
+    "schedule": ["at any time"]
+  },
+  "customManagers": [
+    {
+      "description": "Dockerfile の npm install -g pnpm@x.y.z は既定の dockerfile マネージャーでは拾われないので拾う。",
+      "customType": "regex",
+      "managerFilePatterns": ["/(^|/)Dockerfile$/"],
+      "matchStrings": ["npm install -g pnpm@(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "pnpm",
+      "datasourceTemplate": "npm"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "npm パッケージ (package.json の packageManager と Dockerfile の pnpm を含む) のメジャー更新は 14 日待つ。Dockerfile の pnpm も同じ日数にしないと、packageManager の pnpm と別の日に PR が出てずれるので、マネージャーではなくデータソースで絞る。",
+      "matchDatasources": ["npm"],
+      "matchUpdateTypes": ["major"],
+      "minimumReleaseAge": "14 days"
+    },
+    {
+      "description": "devDependencies のマイナー・パッチ更新は 1 PR にまとめる。",
+      "matchManagers": ["npm"],
+      "matchDepTypes": ["devDependencies"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "devDependencies (non-major)",
+      "groupSlug": "devdependencies-non-major"
+    },
+    {
+      "description": "VitePress は vue に依存していて、package.json の vue とバージョンがずれると Vue が 2 つ入りうるので、メジャーも含めて 1 PR にまとめる。既定 (separateMajorMinor: true) ではメジャーだけ別のブランチに分かれるので、このグループでは分けない。devDependencies (non-major) のグループより後に置いて上書きする。",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["vitepress", "vue"],
+      "groupName": "vitepress",
+      "groupSlug": "vitepress",
+      "separateMajorMinor": false
+    },
+    {
+      "description": "pnpm は package.json の packageManager と Dockerfile の npm install -g の 2 か所にあり、ずれないように 1 PR にまとめる。",
+      "matchPackageNames": ["pnpm"],
+      "groupName": "pnpm",
+      "groupSlug": "pnpm"
+    },
+    {
+      "description": "@types/node のメジャーは Dockerfile の Node.js のメジャーに合わせたいので、Dependency Dashboard で承認したときだけ作る。",
+      "matchPackageNames": ["@types/node"],
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    }
+  ]
+}

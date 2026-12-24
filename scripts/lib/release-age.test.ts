@@ -831,6 +831,17 @@ describe("checkLockFileMaintenanceAge", () => {
       })),
     ),
     {
+      name: "入れ子の内のルールが null",
+      renovateJson: withNull({ packageRules: [{ ...M, packageRules: [null, M] }] }),
+      ok: true,
+    },
+    {
+      name: "入れ子の内のルールが null でも、後のルールを見る",
+      renovateJson: withNull({ packageRules: [{ ...M, packageRules: [null, { ...M, ...A }] }] }),
+      ok: false,
+      message: /^renovate\.json の packageRules\[0\]\.packageRules\[1\] の minimumReleaseAge/,
+    },
+    {
       name: "renovate.json が JSON でない",
       renovateJson: "{",
       ok: false,
@@ -846,4 +857,17 @@ describe("checkLockFileMaintenanceAge", () => {
       }
     });
   }
+  // 入れ子の段ごとに辿り直すと時間が 2 の累乗で増え、24 段で数秒かかる。もっと深くすると、壊れたときに
+  // 落ちずに終わらなくなるので、この深さで時間を測る
+  it("24 段の入れ子も 1 秒以内に見終わる", () => {
+    let rule: Record<string, unknown> = M;
+    for (let i = 0; i < 24; i++) {
+      rule = { ...M, packageRules: [rule] };
+    }
+    const start = performance.now();
+    const result = checkLockFileMaintenanceAge(withNull({ packageRules: [rule] }));
+    const elapsed = performance.now() - start;
+    assert.equal(result.ok, true, result.message);
+    assert.ok(elapsed < 1000, `${elapsed} ms かかった`);
+  });
 });

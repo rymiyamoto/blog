@@ -283,6 +283,9 @@ function findRuleWait(rule: unknown, path: string): Failure | null {
 // 外のルールの値も matchUpdateTypes も内のルールへ重なるので、どの段のルールも matchUpdateTypes にかかわらず
 // 落とす。lockFileMaintenance は値の形 (true・false・null・中身) で重なり方が変わるので、キーがあれば落とす。
 function nestedRuleWait(rule: unknown, path: string): Failure | null {
+  if (typeof rule !== "object" || rule === null) {
+    return null;
+  }
   for (const key of [...AGE_KEYS, "lockFileMaintenance"]) {
     const value = field(rule, key);
     if (value === undefined || (value === null && key !== "lockFileMaintenance")) {
@@ -303,7 +306,9 @@ function nestedRuleWait(rule: unknown, path: string): Failure | null {
     }
   }
   // 言語のキー (js など) は Renovate が matchCategories のルールに書き換えるので、どの段もほかのキーの中を探す。
-  return findWait(rule, path);
+  // 内のルールは上で調べ終えている。packageRules ごと渡すと段ごとに辿り直し、時間が段の数の 2 の累乗で増える。
+  const { packageRules: _, ...rest } = rule as Record<string, unknown>;
+  return findWait(rest, path);
 }
 
 // 待つ期間が書いてあれば、落とす理由を返す。null か無ければ null。

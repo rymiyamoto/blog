@@ -200,14 +200,6 @@ const LEGACY_KEYS: readonly string[] = [
   "packageFiles",
 ];
 
-// ブロックや入れ子の packageRules に書き直すとまた落ちうるので、どこに書いてあっても一番上へ案内する。
-const LEGACY_RULE_HINT =
-  "Renovate が読み込むときにルールへ書き換えるので、一番上の packageRules に別のルールとして書く (外側に絞り込みがあれば matchUpdateTypes などで写す)";
-
-// Renovate は文字列の要素も packageFile の値も includePaths に移し、残りの設定だけをルールにする。
-const PACKAGE_FILES_HINT =
-  "ファイルの場所は includePaths (一番上かマネージャーの設定の直下) に、ファイルごとの設定は一番上の packageRules に matchFileNames で絞って書く";
-
 // Renovate (45.49.8) がルールの中から別のルールに分ける、更新の種類ごとのブロック (lib/config/massage.ts)。
 // 分けたルールは外の matchUpdateTypes にその種類を足したものになる。
 const UPDATE_TYPE_BLOCKS = ["major", "minor", "patch", "pin", "digest", "rollback"] as const;
@@ -379,6 +371,20 @@ function nestedRuleWait(rule: unknown, path: string): Failure | null {
   return findWait(rest, path);
 }
 
+// ブロックや入れ子の packageRules に書き直すとまた落ちうるので、どこに書いてあっても一番上へ案内する。
+// includePaths は一番上かマネージャーの設定でしか効かず、場所を変えると対象のファイルが変わる。
+function legacyHint(key: string): string {
+  if (key === "packageFiles") {
+    return (
+      "パスは同じ場所の includePaths に書く (ルールの中では効かないので消す)。" +
+      "ファイルごとの設定は、一番上の packageRules に matchFileNames で絞った別のルールとして書く。外側の絞り込み (matchManagers・matchUpdateTypes など) も写す"
+    );
+  }
+  const isRules = key === "packages" || key === "pathRules";
+  const rule = isRules ? "別のルール" : ` matchCategories: ["${key}"] の別のルール`;
+  return `Renovate が読み込むときにルールへ書き換えるので、一番上の packageRules に${rule}として書く。外側の絞り込み (matchManagers・matchUpdateTypes など) も写す`;
+}
+
 // 古いキーが設定として書いてあれば、落とす理由を返す。
 function legacyKey(node: unknown, path: string): Failure | null {
   for (const key of LEGACY_KEYS) {
@@ -388,7 +394,7 @@ function legacyKey(node: unknown, path: string): Failure | null {
     }
     return {
       ok: false,
-      message: `renovate.json の ${join(path, key)} は古いキー。${key === "packageFiles" ? PACKAGE_FILES_HINT : LEGACY_RULE_HINT}`,
+      message: `renovate.json の ${join(path, key)} は古いキー。${legacyHint(key)}`,
     };
   }
   return null;

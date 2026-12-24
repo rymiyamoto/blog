@@ -199,8 +199,6 @@ const LANGUAGE_KEYS: readonly string[] = [
 // Renovate は lockFileMaintenance の設定の後に packageRules を当てるので、matchUpdateTypes で
 // lockFileMaintenance を外していないルールが minimumReleaseAge を持つと上書きされる。ほかの match* でも
 // 外れうるが、Renovate の照合を写さずに済むよう matchUpdateTypes だけで判断する。
-// どの深さの packageRules・lockFileMaintenance と古いキー (stabilityDays) も同じに見て、extends は KNOWN_PRESETS にあるものだけを許す。
-// 入れ子の packageRules の中では、待つ期間と lockFileMaintenance を書かせない。
 export function checkLockFileMaintenanceAge(renovateJson: string): CheckResult {
   let config: unknown;
   try {
@@ -293,7 +291,7 @@ function findRuleWait(rule: unknown, path: string): Failure | null {
     return (
       staleZero(`${path} の ${key}`, key, ruleAge) ?? {
         ok: false,
-        message: `renovate.json の ${path} の ${key} ${JSON.stringify(ruleAge)} が lockFileMaintenance にも当たる。matchUpdateTypes で lockFileMaintenance 以外の更新の種類 (major など。大文字と小文字の違いは同じとみなす) を字面どおりに並べて絞る`,
+        message: `renovate.json の ${path} の ${key} ${JSON.stringify(ruleAge)} が lockFileMaintenance にも当たる。matchUpdateTypes に lockFileMaintenance 以外の更新の種類 (major など) を字面どおりに並べて絞る (lockFileMaintenance は大文字小文字を区別せずに当たるとみなす)`,
       }
     );
   }

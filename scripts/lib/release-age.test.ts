@@ -236,7 +236,7 @@ describe("checkLockFileMaintenanceAge", () => {
   const L = { matchUpdateTypes: ["lockFileMaintenance"], ...A };
   const M = { matchManagers: ["npm"] };
   const LFM = { minimumReleaseAge: null };
-  // Renovate 45.49.8 の lib/config/migration.ts が matchCategories のルールに書き換えるキー
+  // Renovate 45.49.8 の lib/config/migration.ts が matchCategories のルールに書き換える言語のキー
   const LANGUAGES = [
     "docker",
     "dotnet",
@@ -249,39 +249,41 @@ describe("checkLockFileMaintenanceAge", () => {
     "ruby",
     "rust",
   ];
+  const LEGACY: [string, unknown][] = [
+    ...LANGUAGES.map((key): [string, unknown] => [key, { pinDigests: true }]),
+    ...["packages", "pathRules", "packageFiles"].map((key): [string, unknown] => [
+      key,
+      [{ matchPackageNames: ["x"] }],
+    ]),
+  ];
+  const legacyAt: [string, (config: Record<string, unknown>) => Record<string, unknown>, string][] =
+    [
+      ["全体", (config) => config, ""],
+      ["ルール", (config) => ({ packageRules: [{ ...M, ...config }] }), "packageRules[0]."],
+      [
+        "major に絞ったルール",
+        (config) => ({ packageRules: [{ matchUpdateTypes: ["major"], ...config }] }),
+        "packageRules[0].",
+      ],
+      ["マネージャー", (config) => ({ npm: config }), "npm."],
+      [
+        "lockFileMaintenance",
+        (config) => ({ lockFileMaintenance: { ...LFM, ...config } }),
+        "lockFileMaintenance.",
+      ],
+      [
+        "入れ子の内のルール",
+        (config) => ({ packageRules: [{ ...M, packageRules: [{ ...M, ...config }] }] }),
+        "packageRules[0].packageRules[0].",
+      ],
+      ["force", (config) => ({ force: config }), "force."],
+    ];
   const LFM_RULES_NEST = {
     ...M,
     lockFileMaintenance: { packageRules: [A] },
     packageRules: [{ lockFileMaintenance: { packageRules: [{ matchUpdateTypes: ["major"] }] } }],
   };
-  // 言語のキー (js) の中の待つ設定は、入れ子のどの段のルールでも当たる
-  const jsInNest: [string, Record<string, unknown>, string][] = [
-    [
-      "入れ子の外のルールの js の lockFileMaintenance",
-      { ...M, js: { lockFileMaintenance: A }, packageRules: [M] },
-      "[0].js の lockFileMaintenance",
-    ],
-    [
-      "入れ子の内のルールの js の lockFileMaintenance",
-      { ...M, packageRules: [{ ...M, js: { lockFileMaintenance: A } }] },
-      "[0].packageRules[0].js の lockFileMaintenance",
-    ],
-    [
-      "入れ子の内のルールの js のルールの期間",
-      { ...M, packageRules: [{ ...M, js: { packageRules: [A] } }] },
-      "[0].packageRules[0].js.packageRules[0] の minimumReleaseAge",
-    ],
-  ];
   const simulated: [string, Record<string, unknown>, string | null][] = [
-    ...jsInNest.flatMap(([name, rule, at]): [string, Record<string, unknown>, string][] => [
-      [name, { packageRules: [rule] }, `packageRules${at}`],
-      [
-        `lockFileMaintenance の中の${name}`,
-        { lockFileMaintenance: { ...LFM, packageRules: [rule] } },
-        `lockFileMaintenance.packageRules${at}`,
-      ],
-      [`マネージャーの${name}`, { npm: { packageRules: [rule] } }, `npm.packageRules${at}`],
-    ]),
     [
       "マネージャーの lockFileMaintenance の中のルールの期間",
       { npm: { lockFileMaintenance: { packageRules: [{ ...M, ...A }] } } },
@@ -464,32 +466,7 @@ describe("checkLockFileMaintenanceAge", () => {
       { packageRules: [{ ...M, vulnerabilityAlerts: A }] },
       null,
     ],
-    ...LANGUAGES.map((language): [string, Record<string, unknown>, string] => [
-      `言語のキー ${language} の期間`,
-      { [language]: A },
-      `${language} の minimumReleaseAge`,
-    ]),
-    ["言語のキーでない Js の期間", { Js: A }, null],
     ["マネージャーの直下の期間は lockFileMaintenance の null が上書きする", { npm: A }, null],
-    ["言語のキーの 0 日", { js: { minimumReleaseAge: "0 days" } }, "js の minimumReleaseAge"],
-    ["言語のキーの null", { js: { minimumReleaseAge: null } }, null],
-    ["言語のキーの stabilityDays", { js: { stabilityDays: 3 } }, "js の stabilityDays"],
-    [
-      "ルールの言語のキーの期間",
-      { packageRules: [{ ...M, js: A }] },
-      "packageRules[0].js の minimumReleaseAge",
-    ],
-    ["マネージャーの言語のキーの期間", { npm: { js: A } }, "npm.js の minimumReleaseAge"],
-    [
-      "lockFileMaintenance の言語のキーの期間",
-      { lockFileMaintenance: { ...LFM, js: A } },
-      "lockFileMaintenance.js の minimumReleaseAge",
-    ],
-    [
-      "入れ子の内のルールの言語のキーの期間",
-      { packageRules: [{ ...M, packageRules: [{ ...M, js: A }] }] },
-      "packageRules[0].packageRules[0].js の minimumReleaseAge",
-    ],
     ["force の期間", { force: A }, "force の minimumReleaseAge"],
     ["force の 0 日", { force: { minimumReleaseAge: "0 days" } }, "force の minimumReleaseAge"],
     ["force の null", { force: { minimumReleaseAge: null } }, null],
@@ -510,71 +487,10 @@ describe("checkLockFileMaintenanceAge", () => {
       { lockFileMaintenance: { ...LFM, force: A } },
       "lockFileMaintenance.force の minimumReleaseAge",
     ],
-    ["言語のキーの force", { js: { force: A } }, "js.force の minimumReleaseAge"],
     [
       "入れ子の内のルールの force",
       { packageRules: [{ ...M, packageRules: [{ ...M, force: A }] }] },
       "packageRules[0].packageRules[0].force の minimumReleaseAge",
-    ],
-    // ルールの中の言語のキーや packages なども内のルールになり、外の matchUpdateTypes とつながる
-    [
-      "major に絞ったルールの中の言語のキーを lockFileMaintenance に絞る",
-      { packageRules: [{ matchUpdateTypes: ["major"], js: L }] },
-      "packageRules[0].js の minimumReleaseAge",
-    ],
-    [
-      "major に絞ったルールの中の言語のキーを lockFileMaintenance に絞った stabilityDays",
-      {
-        packageRules: [
-          {
-            matchUpdateTypes: ["major"],
-            js: { matchUpdateTypes: ["lockFileMaintenance"], stabilityDays: 3 },
-          },
-        ],
-      },
-      "packageRules[0].js の stabilityDays",
-    ],
-    [
-      "マネージャーの major に絞ったルールの中の言語のキー",
-      { npm: { packageRules: [{ matchUpdateTypes: ["major"], js: L }] } },
-      "npm.packageRules[0].js の minimumReleaseAge",
-    ],
-    [
-      "lockFileMaintenance の major に絞ったルールの中の言語のキー",
-      { lockFileMaintenance: { ...LFM, packageRules: [{ matchUpdateTypes: ["major"], js: L }] } },
-      "lockFileMaintenance.packageRules[0].js の minimumReleaseAge",
-    ],
-    ...["packages", "pathRules"].flatMap((key): [string, Record<string, unknown>, string][] => [
-      [`${key} のルールの期間`, { [key]: [A] }, `${key}[0] の minimumReleaseAge`],
-      [
-        `マネージャーの ${key} のルールの期間`,
-        { npm: { [key]: [A] } },
-        `npm.${key}[0] の minimumReleaseAge`,
-      ],
-      [
-        `lockFileMaintenance の ${key} のルールの期間`,
-        { lockFileMaintenance: { ...LFM, [key]: [A] } },
-        `lockFileMaintenance.${key}[0] の minimumReleaseAge`,
-      ],
-      [
-        `major に絞ったルールの中の ${key} を lockFileMaintenance に絞る`,
-        { packageRules: [{ matchUpdateTypes: ["major"], [key]: [L] }] },
-        `packageRules[0].${key}[0] の minimumReleaseAge`,
-      ],
-    ]),
-    [
-      "packageFiles のルールの期間",
-      { packageFiles: [{ packageFile: "package.json", ...A }] },
-      "packageFiles[0] の minimumReleaseAge",
-    ],
-    [
-      "major に絞ったルールの中の packageFiles を lockFileMaintenance に絞る",
-      {
-        packageRules: [
-          { matchUpdateTypes: ["major"], packageFiles: [{ packageFile: "package.json", ...L }] },
-        ],
-      },
-      "packageRules[0].packageFiles[0] の minimumReleaseAge",
     ],
     // 依存の種類のキーは matchDepTypes の付いたルールになり、lockFileMaintenance には当たらない
     ["devDependencies の期間", { devDependencies: A }, null],
@@ -583,22 +499,20 @@ describe("checkLockFileMaintenanceAge", () => {
       { packageRules: [{ matchUpdateTypes: ["major"], devDependencies: L }] },
       null,
     ],
+    [
+      "言語のキーを lockFileMaintenance に絞り、中のルールで期間を持つ",
+      {
+        js: {
+          matchUpdateTypes: ["lockFileMaintenance"],
+          packageRules: [{ matchUpdateTypes: ["major"], ...A }],
+        },
+      },
+      "js",
+    ],
     ["packageRules が配列でない", { packageRules: { a: A } }, null],
-    [
-      "major に絞ったルールの言語のキーが null",
-      { packageRules: [{ matchUpdateTypes: ["major"], ...A, js: null }] },
-      null,
-    ],
-    [
-      "major に絞ったルールの言語のキーが配列",
-      { packageRules: [{ matchUpdateTypes: ["major"], ...A, js: [A] }] },
-      null,
-    ],
-    ["packages が配列でない", { packages: { a: A } }, null],
   ];
   // Renovate は待たないが、重ね方を写さずに済むよう、わざと落とすもの。最後の要素は落とす理由の一部
   const NESTED = "入れ子の packageRules の中では";
-  const LANGUAGE = "言語のキーの直下には書かず";
   const FORCE = "は force の中にある";
   const stricter: [string, Record<string, unknown>, string, string][] = [
     [
@@ -630,34 +544,6 @@ describe("checkLockFileMaintenanceAge", () => {
       NESTED,
     ],
     [
-      "入れ子の内のルールを major に絞っても、js の中は探す",
-      {
-        packageRules: [
-          { ...M, packageRules: [{ matchUpdateTypes: ["major"], js: { lockFileMaintenance: A } }] },
-        ],
-      },
-      "packageRules[0].packageRules[0].js の lockFileMaintenance",
-      NESTED,
-    ],
-    [
-      "入れ子の内のルールを major に絞っても、js の直下は探す",
-      { packageRules: [{ ...M, packageRules: [{ matchUpdateTypes: ["major"], js: A }] }] },
-      "packageRules[0].packageRules[0].js の minimumReleaseAge",
-      NESTED,
-    ],
-    [
-      "言語のキーの中を major に絞っても、直下の期間は落とす",
-      { js: { matchUpdateTypes: ["major"], ...A } },
-      "js の minimumReleaseAge",
-      LANGUAGE,
-    ],
-    [
-      "言語のキーの中のルールを major に絞っても、直下の期間は落とす",
-      { js: { ...A, packageRules: [{ matchUpdateTypes: ["major"] }] } },
-      "js の minimumReleaseAge",
-      LANGUAGE,
-    ],
-    [
       "major に絞ったルールの force",
       { packageRules: [{ matchUpdateTypes: ["major"], force: A }] },
       "packageRules[0].force の minimumReleaseAge",
@@ -680,18 +566,6 @@ describe("checkLockFileMaintenanceAge", () => {
       { vulnerabilityAlerts: { force: A } },
       "vulnerabilityAlerts.force の minimumReleaseAge",
       FORCE,
-    ],
-    [
-      "major に絞ったルールの中の言語のキーの期間",
-      { packageRules: [{ matchUpdateTypes: ["major"], js: A }] },
-      "packageRules[0].js の minimumReleaseAge",
-      NESTED,
-    ],
-    [
-      "major に絞ったルールの中の、npm の更新に当たらない言語のキー",
-      { packageRules: [{ matchUpdateTypes: ["major"], node: L }] },
-      "packageRules[0].node の minimumReleaseAge",
-      NESTED,
     ],
   ];
   // 入れ子のどの段でも、major に絞っても、待つ期間 (null を除く) と lockFileMaintenance (null も) は落とす。
@@ -1020,6 +894,31 @@ describe("checkLockFileMaintenanceAge", () => {
       ok: false,
       message: new RegExp(`^renovate\\.json の ${escapeRegExp(at)} .*${escapeRegExp(why)}`),
     })),
+    // 古いキーは中身にかかわらず、Renovate が設定として読む場所なら落とす
+    ...LEGACY.flatMap(([key, value]) =>
+      legacyAt.map(([where, place, at]) => ({
+        name: `古いキー ${key} (${where})`,
+        renovateJson: withNull(place({ [key]: value })),
+        ok: false,
+        message: new RegExp(`^renovate\\.json の ${escapeRegExp(`${at}${key}`)} は古いキー`),
+      })),
+    ),
+    // 名前が違う・vulnerabilityAlerts の中・値が文字列のものは、Renovate がルールに書き換えないので通す
+    ...(
+      [
+        ["言語のキーでない Js", { Js: { pinDigests: true } }],
+        ["vulnerabilityAlerts の中", { vulnerabilityAlerts: { js: { pinDigests: true } } }],
+        ["constraints", { constraints: { node: "22", python: "3.12" } }],
+        ["ルールの constraints", { packageRules: [{ ...M, constraints: { node: "22" } }] }],
+        ["env", { env: { node: "x" } }],
+        ["customEnvVariables", { customEnvVariables: { docker: "x" } }],
+        ["registryAliases", { registryAliases: { docker: "docker.io" } }],
+      ] as [string, Record<string, unknown>][]
+    ).map(([name, config]) => ({
+      name: `古いキーと同じ名前の値: ${name}`,
+      renovateJson: withNull(config),
+      ok: true,
+    })),
     // Renovate は stabilityDays: 0 を minimumReleaseAge: null に書き換えて待たないが、古いキーとして落とす
     ...(
       [
@@ -1032,7 +931,6 @@ describe("checkLockFileMaintenanceAge", () => {
           { npm: { lockFileMaintenance: { stabilityDays: 0 } } },
           "npm.lockFileMaintenance.stabilityDays",
         ],
-        [{ js: { stabilityDays: 0 } }, "js の stabilityDays"],
         [{ force: { stabilityDays: 0 } }, "force の stabilityDays"],
       ] as [Record<string, unknown>, string][]
     ).map(([config, at]) => ({

@@ -179,9 +179,11 @@ const KNOWN_PRESETS: readonly string[] = [
 // 起きるので、minimumReleaseAge: null と並べて書いても stabilityDays の側が勝つ。
 const AGE_KEYS = ["minimumReleaseAge", "stabilityDays"] as const;
 
-// Renovate (45.49.8) が matchCategories のルールに書き換える言語のキー (lib/config/migration.ts)。直下の値は
-// matchUpdateTypes の無いルールと同じく lockFileMaintenance にも当たりうる。
-const LANGUAGE_KEYS: readonly string[] = [
+// Renovate (45.49.8) が読み込むときにルールへ書き換える古いキー。言語のキー (js など) は matchCategories の
+// ルールに (lib/config/migration.ts)、packages・pathRules・packageFiles は packageRules に移す
+// (lib/config/migrations/custom/)。書き換えた先は外のルールとつながり、検査で写しきれないので中身を見ずに落とす。
+// 書き換えは値がオブジェクトや並びのときだけ起きるので、constraints の node: "22" のような値は落とさない。
+const LEGACY_KEYS: readonly string[] = [
   "docker",
   "dotnet",
   "golang",
@@ -192,12 +194,10 @@ const LANGUAGE_KEYS: readonly string[] = [
   "python",
   "ruby",
   "rust",
+  "packages",
+  "pathRules",
+  "packageFiles",
 ];
-
-// 中身がルールの並びになるキー。packages・pathRules・packageFiles は古い書き方で、Renovate は読み込むときに
-// packageRules へ移す (lib/config/migrations/custom/)。dependencies などの依存の種類のキーもルールになるが、
-// matchDepTypes が付いて lockFileMaintenance には当たらないので見ない。
-const RULE_LIST_KEYS: readonly string[] = ["packageRules", "packages", "pathRules", "packageFiles"];
 
 // lockfile の作り直し (lockFileMaintenance) には版の公開日が無く、全体の minimumReleaseAge を引き継ぐと
 // renovate/stability-days が保留のまま残る (PR が作られないこともある) ので、待たない設定のままかを確かめる。
@@ -250,13 +250,17 @@ function findWait(node: unknown, path: string): Failure | null {
   if (typeof node !== "object" || node === null || Array.isArray(node)) {
     return null;
   }
+  const legacy = legacyKey(node, path);
+  if (legacy !== null) {
+    return legacy;
+  }
   for (const [key, value] of Object.entries(node)) {
     if (key === "vulnerabilityAlerts") {
       continue;
     }
     const keyPath = join(path, key);
     let found: Failure | null = null;
-    if (RULE_LIST_KEYS.includes(key) && Array.isArray(value)) {
+    if (key === "packageRules" && Array.isArray(value)) {
       for (const [i, rule] of value.entries()) {
         found = findRuleWait(rule, `${keyPath}[${i}]`);
         if (found !== null) {
@@ -266,8 +270,6 @@ function findWait(node: unknown, path: string): Failure | null {
     } else {
       if (key === "lockFileMaintenance") {
         found = lockFileMaintenanceWait(value, keyPath);
-      } else if (LANGUAGE_KEYS.includes(key)) {
-        found = languageWait(value, keyPath);
       }
       found ??= findWait(value, keyPath);
     }
@@ -281,9 +283,12 @@ function findWait(node: unknown, path: string): Failure | null {
 // 入れ子の packageRules は、Renovate が外と内のルールを重ねて平らにする (lib/config/migration.ts)。重ね方は
 // キーごとに違い (matchUpdateTypes は並べてつなぐ、lockFileMaintenance: true は { enabled: true } として
 // 中身ごと重ねる、など)、検査で写しきれないので、入れ子の中では待つ期間と lockFileMaintenance を書かせない。
-// ルールの中の言語のキーや packages なども内のルールになり、外の matchUpdateTypes とつながるので入れ子とみなす。
 function findRuleWait(rule: unknown, path: string): Failure | null {
-  if (hasInnerRules(rule)) {
+  const legacy = legacyKey(rule, path);
+  if (legacy !== null) {
+    return legacy;
+  }
+  if (Array.isArray(field(rule, "packageRules"))) {
     return nestedRuleWait(rule, path);
   }
   if (excludesLockFileMaintenance(field(rule, "matchUpdateTypes"))) {
@@ -321,41 +326,34 @@ function nestedRuleWait(rule: unknown, path: string): Failure | null {
       message: `renovate.json の ${path} の ${key} ${JSON.stringify(value)} が入れ子の packageRules の中にある。入れ子の packageRules の中では待つ期間と lockFileMaintenance を書かない (Renovate の重ね方を検査で再現しきれないため)`,
     };
   }
-  for (const key of RULE_LIST_KEYS) {
-    const nested = field(rule, key);
-    if (!Array.isArray(nested)) {
-      continue;
-    }
+  const nested = field(rule, "packageRules");
+  if (Array.isArray(nested)) {
     for (const [i, inner] of nested.entries()) {
-      const found = nestedRuleWait(inner, `${path}.${key}[${i}]`);
+      const found = nestedRuleWait(inner, `${path}.packageRules[${i}]`);
       if (found !== null) {
         return found;
       }
     }
   }
-  for (const key of LANGUAGE_KEYS) {
-    const found = nestedRuleWait(field(rule, key), join(path, key));
-    if (found !== null) {
-      return found;
-    }
-  }
-  // マネージャーの設定などほかのキーの中も探す。内のルールは上で調べ終えている。内のルールごと渡すと段ごとに
+  // マネージャーの設定などほかのキーの中も探す。内のルールは上で調べ終えている。packageRules ごと渡すと段ごとに
   // 辿り直し、時間が段の数の 2 の累乗で増える。
-  const rest = Object.entries(rule).filter(
-    ([key]) => !RULE_LIST_KEYS.includes(key) && !LANGUAGE_KEYS.includes(key),
-  );
-  return findWait(Object.fromEntries(rest), path);
+  const { packageRules: _, ...rest } = rule as Record<string, unknown>;
+  return findWait(rest, path);
 }
 
-// 内のルールになるもの (packageRules などの並び・言語のキーの中身) を持つか。
-function hasInnerRules(rule: unknown): boolean {
-  return (
-    RULE_LIST_KEYS.some((key) => Array.isArray(field(rule, key))) ||
-    LANGUAGE_KEYS.some((key) => {
-      const value = field(rule, key);
-      return typeof value === "object" && value !== null && !Array.isArray(value);
-    })
-  );
+// 古いキーが設定として書いてあれば、落とす理由を返す。
+function legacyKey(node: unknown, path: string): Failure | null {
+  for (const key of LEGACY_KEYS) {
+    const value = field(node, key);
+    if (typeof value !== "object" || value === null) {
+      continue;
+    }
+    return {
+      ok: false,
+      message: `renovate.json の ${join(path, key)} は古いキー。Renovate が読み込むときにルールへ書き換えるので、packageRules で書く`,
+    };
+  }
+  return null;
 }
 
 // 待つ期間が書いてあれば、落とす理由を返す。null か無ければ null。
@@ -370,23 +368,6 @@ function lockFileMaintenanceWait(lockFileMaintenance: unknown, path: string): Fa
         }
       );
     }
-  }
-  return null;
-}
-
-// 言語のキーの直下に待つ期間 (null を除く) があれば、落とす理由を返す。
-function languageWait(language: unknown, path: string): Failure | null {
-  for (const key of AGE_KEYS) {
-    const value = field(language, key);
-    if (value === undefined || value === null) {
-      continue;
-    }
-    return (
-      staleZero(`${path} の ${key}`, key, value) ?? {
-        ok: false,
-        message: `renovate.json の ${path} の ${key} ${JSON.stringify(value)} が lockFileMaintenance にも当たる。言語のキーの直下には書かず、matchUpdateTypes で絞った packageRules に書く`,
-      }
-    );
   }
   return null;
 }

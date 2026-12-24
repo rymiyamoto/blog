@@ -386,8 +386,9 @@ function legacyKey(node: unknown, path: string): Failure | null {
 }
 
 // Renovate はルールの updateTypes を matchUpdateTypes に改名し (lib/config/migrations/custom/package-rules-migration.ts)、
-// 両方あれば後に書いたほうが勝つ。更新の種類ごとのブロックの matchUpdateTypes は、分けたルールで外のものを上書きする。
-// どちらもルールの matchUpdateTypes だけを見ても絞れているか分からないので、中身を見ずに落とす。
+// 両方あれば後に書いたほうが勝つ。force とブロックの matchUpdateTypes は外のものを上書きし、ブロックの古いキーと
+// packageRules は、ブロックを分けた後にもう一度かかる移行でルールに開かれて、外の matchUpdateTypes とつながる。
+// どれもルールの matchUpdateTypes だけを見ても絞れているか分からないので、中身を見ずに落とす。
 function unclearUpdateTypes(rule: unknown, path: string): Failure | null {
   if (field(rule, "updateTypes") !== undefined) {
     return {
@@ -395,16 +396,29 @@ function unclearUpdateTypes(rule: unknown, path: string): Failure | null {
       message: `renovate.json の ${path}.updateTypes は古いキー。matchUpdateTypes で書く`,
     };
   }
+  const misplaced: [string, unknown][] = [
+    ["force.matchUpdateTypes", field(field(rule, "force"), "matchUpdateTypes")],
+  ];
   for (const key of UPDATE_TYPE_BLOCKS) {
-    if (field(field(rule, key), "matchUpdateTypes") === undefined) {
-      continue;
+    const block = field(rule, key);
+    const legacy = legacyKey(block, `${path}.${key}`);
+    if (legacy !== null) {
+      return legacy;
     }
-    return {
-      ok: false,
-      message: `renovate.json の ${path}.${key}.matchUpdateTypes はルールの matchUpdateTypes を上書きする。${key} の中には書かず、${path}.matchUpdateTypes で絞る`,
-    };
+    misplaced.push(
+      [`${key}.matchUpdateTypes`, field(block, "matchUpdateTypes")],
+      [`${key}.force.matchUpdateTypes`, field(field(block, "force"), "matchUpdateTypes")],
+      [`${key}.packageRules`, field(block, "packageRules")],
+    );
   }
-  return null;
+  const found = misplaced.find(([, value]) => value !== undefined);
+  if (found === undefined) {
+    return null;
+  }
+  return {
+    ok: false,
+    message: `renovate.json の ${path}.${found[0]} は、ルールの matchUpdateTypes の絞り込みを変えることがある。ルールを分けて、それぞれの直下の matchUpdateTypes で絞る`,
+  };
 }
 
 // 待つ期間が書いてあれば、落とす理由を返す。null か無ければ null。

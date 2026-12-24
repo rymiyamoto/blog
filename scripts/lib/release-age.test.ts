@@ -627,11 +627,78 @@ describe("checkLockFileMaintenanceAge", () => {
     [
       "major と lockFileMaintenance のルールの major の中のルールの期間",
       { packageRules: [{ ...ML, major: { packageRules: [{ ...M, ...A }] } }] },
-      "packageRules[0].major.packageRules[0] の minimumReleaseAge",
+      "packageRules[0].major.packageRules",
     ],
     [
       "major に絞ったルールの major の期間",
       { packageRules: [{ matchUpdateTypes: ["major"], major: A }] },
+      null,
+    ],
+    [
+      "major に絞ったルールの major の中の js を lockFileMaintenance に絞る",
+      { packageRules: [{ matchUpdateTypes: ["major"], major: { js: L } }] },
+      "packageRules[0].major.js",
+    ],
+    [
+      "major に絞ったルールの major の中の packages を lockFileMaintenance に絞る",
+      { packageRules: [{ matchUpdateTypes: ["major"], major: { packages: [L] } }] },
+      "packageRules[0].major.packages",
+    ],
+    [
+      "major に絞ったルールの major の中のルールを lockFileMaintenance に絞る",
+      { packageRules: [{ matchUpdateTypes: ["major"], major: { packageRules: [L] } }] },
+      "packageRules[0].major.packageRules",
+    ],
+    [
+      "major の期間を、中の lockFileMaintenance に絞ったルールが引き継ぐ",
+      {
+        packageRules: [
+          {
+            ...M,
+            major: {
+              ...A,
+              packageRules: [{ matchUpdateTypes: ["lockFileMaintenance"], enabled: true }],
+            },
+          },
+        ],
+      },
+      "packageRules[0].major.packageRules",
+    ],
+    [
+      "major に絞ったルールの force が lockFileMaintenance に絞り直す",
+      {
+        packageRules: [
+          {
+            matchUpdateTypes: ["major"],
+            ...A,
+            force: { matchUpdateTypes: ["lockFileMaintenance"] },
+          },
+        ],
+      },
+      "packageRules[0].force.matchUpdateTypes",
+    ],
+    [
+      "major の中の force が lockFileMaintenance に絞り直す",
+      {
+        packageRules: [
+          {
+            matchUpdateTypes: ["major"],
+            major: { ...A, force: { matchUpdateTypes: ["lockFileMaintenance"] } },
+          },
+        ],
+      },
+      "packageRules[0].major.force.matchUpdateTypes",
+    ],
+    [
+      "major の automerge と groupName",
+      {
+        packageRules: [{ matchUpdateTypes: ["major"], major: { automerge: true, groupName: "x" } }],
+      },
+      null,
+    ],
+    [
+      "major に絞ったルールの force の automerge",
+      { packageRules: [{ matchUpdateTypes: ["major"], ...A, force: { automerge: true } }] },
       null,
     ],
     ["packageRules が配列でない", { packageRules: { a: A } }, null],
@@ -640,7 +707,8 @@ describe("checkLockFileMaintenanceAge", () => {
   const NESTED = "入れ子の packageRules の中では";
   const FORCE = "は force の中にある";
   const UPDATE_TYPES = "matchUpdateTypes で書く";
-  const BLOCK = "ルールの matchUpdateTypes を上書きする";
+  const BLOCK = "絞り込みを変えることがある";
+  const LEGACY_KEY = "は古いキー";
   const stricter: [string, Record<string, unknown>, string, string][] = [
     [
       "外の major を内のルールが引き継ぐ",
@@ -756,6 +824,58 @@ describe("checkLockFileMaintenanceAge", () => {
       "入れ子の内のルールの major の中の matchUpdateTypes",
       { packageRules: [{ ...M, packageRules: [{ major: { matchUpdateTypes: ["major"] } }] }] },
       "packageRules[0].packageRules[0].major.matchUpdateTypes",
+      BLOCK,
+    ],
+    [
+      "major の中の js (期間は無い)",
+      { packageRules: [{ matchUpdateTypes: ["major"], major: { js: { pinDigests: true } } }] },
+      "packageRules[0].major.js",
+      LEGACY_KEY,
+    ],
+    [
+      "major の中のルール (期間は無い)",
+      { packageRules: [{ ...M, major: { packageRules: [{ ...M, automerge: false }] } }] },
+      "packageRules[0].major.packageRules",
+      BLOCK,
+    ],
+    [
+      "major の中の空の packageRules",
+      { packageRules: [{ ...M, major: { packageRules: [] } }] },
+      "packageRules[0].major.packageRules",
+      BLOCK,
+    ],
+    [
+      "force の中の matchUpdateTypes (期間は無い)",
+      { packageRules: [{ ...M, force: { matchUpdateTypes: ["major"] } }] },
+      "packageRules[0].force.matchUpdateTypes",
+      BLOCK,
+    ],
+    [
+      "major の中の force の matchUpdateTypes (期間は無い)",
+      {
+        packageRules: [
+          { matchUpdateTypes: ["major"], major: { force: { matchUpdateTypes: ["major"] } } },
+        ],
+      },
+      "packageRules[0].major.force.matchUpdateTypes",
+      BLOCK,
+    ],
+    [
+      "入れ子の内のルールの major の中の js",
+      { packageRules: [{ ...M, packageRules: [{ major: { js: { pinDigests: true } } }] }] },
+      "packageRules[0].packageRules[0].major.js",
+      LEGACY_KEY,
+    ],
+    [
+      "入れ子の内のルールの major の中のルール",
+      { packageRules: [{ ...M, packageRules: [{ major: { packageRules: [M] } }] }] },
+      "packageRules[0].packageRules[0].major.packageRules",
+      BLOCK,
+    ],
+    [
+      "入れ子の内のルールの force の matchUpdateTypes",
+      { packageRules: [{ ...M, packageRules: [{ force: { matchUpdateTypes: ["major"] } }] }] },
+      "packageRules[0].packageRules[0].force.matchUpdateTypes",
       BLOCK,
     ],
   ];

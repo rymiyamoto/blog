@@ -236,6 +236,8 @@ describe("checkLockFileMaintenanceAge", () => {
   const L = { matchUpdateTypes: ["lockFileMaintenance"], ...A };
   const M = { matchManagers: ["npm"] };
   const LFM = { minimumReleaseAge: null };
+  const G = { minimumReleaseAge: "7 days" };
+  const ML = { matchUpdateTypes: ["major", "lockFileMaintenance"] };
   // Renovate 45.49.8 の lib/config/migration.ts が matchCategories のルールに書き換える言語のキー
   const LANGUAGES = [
     "docker",
@@ -509,11 +511,97 @@ describe("checkLockFileMaintenanceAge", () => {
       },
       "js",
     ],
+    // force の lockFileMaintenance は外の null ごと置き換えるので、全体の 7 日を引き継ぐ
+    [
+      "force の lockFileMaintenance に期間が無い",
+      { ...G, force: { lockFileMaintenance: { enabled: true } } },
+      "force.lockFileMaintenance",
+    ],
+    [
+      "force の lockFileMaintenance: true",
+      { ...G, force: { lockFileMaintenance: true } },
+      "force.lockFileMaintenance",
+    ],
+    [
+      "マネージャーの force の lockFileMaintenance に期間が無い",
+      { ...G, npm: { force: { lockFileMaintenance: { enabled: true } } } },
+      "npm.force.lockFileMaintenance",
+    ],
+    [
+      "force の lockFileMaintenance が null を持つ",
+      { ...G, force: { lockFileMaintenance: { enabled: true, minimumReleaseAge: null } } },
+      null,
+    ],
+    [
+      "マネージャーの force の lockFileMaintenance が null を持つ",
+      { ...G, npm: { force: { lockFileMaintenance: { enabled: true, minimumReleaseAge: null } } } },
+      null,
+    ],
+    [
+      "matchUpdateTypes の後の updateTypes が勝つ",
+      {
+        packageRules: [{ matchUpdateTypes: ["major"], updateTypes: ["lockFileMaintenance"], ...A }],
+      },
+      "packageRules[0].updateTypes",
+    ],
+    [
+      "major と lockFileMaintenance のルールの major の期間",
+      { packageRules: [{ ...ML, major: A }] },
+      "packageRules[0].major の minimumReleaseAge",
+    ],
+    [
+      "major と lockFileMaintenance のルールの major の stabilityDays",
+      { packageRules: [{ ...ML, major: { stabilityDays: 3 } }] },
+      "packageRules[0].major の stabilityDays",
+    ],
+    [
+      "major と lockFileMaintenance のルールの major の null",
+      { packageRules: [{ ...ML, major: { minimumReleaseAge: null } }] },
+      null,
+    ],
+    ...["major", "minor", "patch", "pin", "digest", "rollback"].map(
+      (key): [string, Record<string, unknown>, string] => [
+        `lockFileMaintenance に絞ったルールの ${key} の期間`,
+        { packageRules: [{ matchUpdateTypes: ["lockFileMaintenance"], [key]: A }] },
+        `packageRules[0].${key} の minimumReleaseAge`,
+      ],
+    ),
+    ["matchUpdateTypes の無いルールの major の期間", { packageRules: [{ ...M, major: A }] }, null],
+    [
+      "patch に絞ったルールの major の期間",
+      { packageRules: [{ matchUpdateTypes: ["patch"], major: A }] },
+      null,
+    ],
+    [
+      "matchUpdateTypes の無いルールの major を lockFileMaintenance に絞る",
+      { packageRules: [{ ...M, major: L }] },
+      "packageRules[0].major の minimumReleaseAge",
+    ],
+    [
+      "patch に絞ったルールの major を lockFileMaintenance に絞る",
+      { packageRules: [{ matchUpdateTypes: ["patch"], major: L }] },
+      "packageRules[0].major の minimumReleaseAge",
+    ],
+    [
+      "入れ子の内のルールの major が、外の lockFileMaintenance を引き継ぐ",
+      {
+        packageRules: [{ matchUpdateTypes: ["lockFileMaintenance"], packageRules: [{ major: A }] }],
+      },
+      "packageRules[0].packageRules[0].major の minimumReleaseAge",
+    ],
+    [
+      "外のルールの major が、内の lockFileMaintenance を引き継ぐ",
+      {
+        packageRules: [{ major: A, packageRules: [{ matchUpdateTypes: ["lockFileMaintenance"] }] }],
+      },
+      "packageRules[0].major の minimumReleaseAge",
+    ],
     ["packageRules が配列でない", { packageRules: { a: A } }, null],
   ];
   // Renovate は待たないが、重ね方を写さずに済むよう、わざと落とすもの。最後の要素は落とす理由の一部
   const NESTED = "入れ子の packageRules の中では";
   const FORCE = "は force の中にある";
+  const UPDATE_TYPES = "matchUpdateTypes で書く";
   const stricter: [string, Record<string, unknown>, string, string][] = [
     [
       "外の major を内のルールが引き継ぐ",
@@ -566,6 +654,44 @@ describe("checkLockFileMaintenanceAge", () => {
       { vulnerabilityAlerts: { force: A } },
       "vulnerabilityAlerts.force の minimumReleaseAge",
       FORCE,
+    ],
+    [
+      "updateTypes の後の matchUpdateTypes が勝つ",
+      {
+        packageRules: [{ updateTypes: ["lockFileMaintenance"], matchUpdateTypes: ["major"], ...A }],
+      },
+      "packageRules[0].updateTypes",
+      UPDATE_TYPES,
+    ],
+    [
+      "updateTypes だけで major に絞る",
+      { packageRules: [{ updateTypes: ["major"], ...A }] },
+      "packageRules[0].updateTypes",
+      UPDATE_TYPES,
+    ],
+    [
+      "期間の無いルールの updateTypes",
+      { packageRules: [{ updateTypes: ["major"], enabled: false }] },
+      "packageRules[0].updateTypes",
+      UPDATE_TYPES,
+    ],
+    [
+      "入れ子の内のルールの updateTypes",
+      { packageRules: [{ ...M, packageRules: [{ updateTypes: ["major"], enabled: false }] }] },
+      "packageRules[0].packageRules[0].updateTypes",
+      UPDATE_TYPES,
+    ],
+    [
+      "major だけに絞り直した major の期間",
+      { packageRules: [{ ...ML, major: { matchUpdateTypes: ["major"], ...A } }] },
+      "packageRules[0].major の minimumReleaseAge",
+      "にも当たる",
+    ],
+    [
+      "matchUpdateTypes の無い入れ子のルールの major",
+      { packageRules: [{ ...M, packageRules: [{ ...M, major: A }] }] },
+      "packageRules[0].packageRules[0].major の minimumReleaseAge",
+      NESTED,
     ],
   ];
   // 入れ子のどの段でも、major に絞っても、待つ期間 (null を除く) と lockFileMaintenance (null も) は落とす。

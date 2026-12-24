@@ -4,18 +4,21 @@
 // node:test の test:summary の counts のうち使うもの。tests は skip・todo のテストも含む (describe は数えない)。
 export type TestCounts = { tests: number; skipped: number; todo: number };
 
-// 走らせたファイルと、ファイルごとのテストの件数から問題を挙げる。無ければ空。
+export type PatternMatch = { pattern: string; files: readonly string[] };
+
+// glob ごとに当たったファイルと、走らせたファイル・ファイルごとのテストの件数から問題を挙げる。無ければ空。
+// 何にも当たらない glob は、ほかの glob が当たっていても書き間違いに気づけないので落とす。
 // 件数が無いファイルは、読み込めなかったかテストが 0 件だったもの。
 // skip・todo だけのファイルも、テストを skip にしたまま忘れたことに気づけないので落とす。
 export function testRunProblems(
-  patterns: readonly string[],
+  matches: readonly PatternMatch[],
   files: readonly string[],
   countsPerFile: ReadonlyMap<string, TestCounts>,
 ): string[] {
-  if (files.length === 0) {
-    return [`テストのファイルが 1 つも見つからない: ${patterns.join(" ")}`];
-  }
-  return files.flatMap((file) => {
+  const unmatched = matches
+    .filter((match) => match.files.length === 0)
+    .map((match) => `テストのファイルが 1 つも見つからない: ${match.pattern}`);
+  const perFile = files.flatMap((file) => {
     const counts = countsPerFile.get(file);
     if (counts === undefined || counts.tests === 0) {
       return [`テストが 1 件も走っていない: ${file}`];
@@ -25,4 +28,5 @@ export function testRunProblems(
     }
     return [];
   });
+  return [...unmatched, ...perFile];
 }

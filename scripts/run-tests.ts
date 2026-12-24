@@ -1,8 +1,8 @@
-// node --test と同じようにテストを走らせ、当たるファイルが 0、またはテストが 0 件 (skip・todo だけも含む) の
+// node --test と同じようにテストを走らせ、何にも当たらない glob か、テストが 0 件 (skip・todo だけも含む) の
 // ファイルがあれば終了コード 1 にする (node --test はどちらでも成功する。規則は scripts/lib/test-run.ts)。
 // glob はシェルに展開させず、引用符で囲んで渡す: node scripts/run-tests.ts "scripts/lib/*.test.ts"
 import { globSync } from "node:fs";
-import { relative } from "node:path";
+import { relative, resolve } from "node:path";
 import { run } from "node:test";
 import { spec } from "node:test/reporters";
 import { type TestCounts, testRunProblems } from "./lib/test-run.ts";
@@ -13,12 +13,15 @@ if (patterns.length === 0) {
   process.exit(2);
 }
 
-const files = globSync(patterns).sort();
+// test:summary の file と突き合わせるので、絶対パスの glob で当てたものも作業ディレクトリからの相対にそろえる。
+const toRelative = (file: string) => relative(process.cwd(), resolve(file));
+const matches = patterns.map((pattern) => ({ pattern, files: globSync(pattern).map(toRelative) }));
+const files = [...new Set(matches.flatMap((match) => match.files))].sort();
 const countsPerFile = new Map<string, TestCounts>();
 let success = false;
 
 function report(): void {
-  const problems = testRunProblems(patterns, files, countsPerFile);
+  const problems = testRunProblems(matches, files, countsPerFile);
   for (const problem of problems) {
     console.error(`::error::${problem}`);
   }

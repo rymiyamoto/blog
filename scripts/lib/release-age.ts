@@ -181,7 +181,8 @@ const AGE_KEYS = ["minimumReleaseAge", "stabilityDays"] as const;
 
 // Renovate (45.49.8) が読み込むときにルールへ書き換える古いキー。言語のキー (js など) は matchCategories の
 // ルールに (lib/config/migration.ts)、packages・pathRules・packageFiles は packageRules に移す
-// (lib/config/migrations/custom/)。書き換えた先は外のルールとつながり、検査で写しきれないので中身を見ずに落とす。
+// (lib/config/migrations/custom/。packageFiles のパスは includePaths に移る)。書き換えた先は外のルールとつながり、
+// 検査で写しきれないので中身を見ずに落とす。
 // 書き換えは値がオブジェクトや並びのときだけ起きるので、constraints の node: "22" のような値は落とさない。
 const LEGACY_KEYS: readonly string[] = [
   "docker",
@@ -370,6 +371,17 @@ function nestedRuleWait(rule: unknown, path: string): Failure | null {
   return findWait(rest, path);
 }
 
+// ブロックや入れ子の packageRules に書き直すとまた落ちうるので、どこに書いてあっても一番上へ案内する。
+function legacyHint(key: string): string {
+  const caution = "絞り込みや設定の効く範囲が変わることがあるので、元と同じになるか確かめる";
+  if (key === "packageFiles") {
+    return `パスは includePaths に、ファイルごとの設定は一番上の packageRules に matchFileNames で絞って書き直す。${caution}`;
+  }
+  const isRules = key === "packages" || key === "pathRules";
+  const narrow = isRules ? "" : ` matchCategories: ["${key}"] で絞って`;
+  return `一番上の packageRules に${narrow}書き直す。${caution}`;
+}
+
 // 古いキーが設定として書いてあれば、落とす理由を返す。
 function legacyKey(node: unknown, path: string): Failure | null {
   for (const key of LEGACY_KEYS) {
@@ -379,7 +391,7 @@ function legacyKey(node: unknown, path: string): Failure | null {
     }
     return {
       ok: false,
-      message: `renovate.json の ${join(path, key)} は古いキー。Renovate が読み込むときにルールへ書き換えるので、packageRules で書く`,
+      message: `renovate.json の ${join(path, key)} は古いキー。${legacyHint(key)}`,
     };
   }
   return null;

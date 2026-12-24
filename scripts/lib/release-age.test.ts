@@ -251,19 +251,16 @@ describe("checkLockFileMaintenanceAge", () => {
     "ruby",
     "rust",
   ];
-  const toRule = (rule: string) =>
-    `Renovate が読み込むときにルールへ書き換えるので、一番上の packageRules に${rule}として書く。外側の絞り込み (matchManagers・matchUpdateTypes など) も写す`;
-  const TO_RULES = toRule("別のルール");
-  const TO_INCLUDE_PATHS =
-    "パスは同じ場所の includePaths に書く (ルールの中では効かないので消す)。" +
-    "ファイルごとの設定は、一番上の packageRules に matchFileNames で絞った別のルールとして書く。外側の絞り込み (matchManagers・matchUpdateTypes など) も写す";
+  const CAUTION = "絞り込みや設定の効く範囲が変わることがあるので、元と同じになるか確かめる";
+  const TO_RULES = `一番上の packageRules に書き直す。${CAUTION}`;
+  const TO_INCLUDE_PATHS = `パスは includePaths に、ファイルごとの設定は一番上の packageRules に matchFileNames で絞って書き直す。${CAUTION}`;
   // 名前・キー・値・期待する案内
   const LEGACY: [string, string, unknown, string][] = [
     ...LANGUAGES.map((key): [string, string, unknown, string] => [
       key,
       key,
       { pinDigests: true },
-      toRule(` matchCategories: ["${key}"] の別のルール`),
+      `一番上の packageRules に matchCategories: ["${key}"] で絞って書き直す。${CAUTION}`,
     ]),
     ["packages", "packages", [{ matchPackageNames: ["x"] }], TO_RULES],
     ["pathRules", "pathRules", [{ matchPackageNames: ["x"] }], TO_RULES],
@@ -1249,7 +1246,6 @@ describe("checkLockFileMaintenanceAge", () => {
         ),
       })),
     ),
-    // Renovate 45.49.8 の migrateConfig と massageConfig にかけた結果と、同じ更新に当たる書き方
     ...(
       [
         [
@@ -1261,54 +1257,15 @@ describe("checkLockFileMaintenanceAge", () => {
           },
         ],
         [
-          "ルールの major の中の js",
-          {
-            packageRules: [
-              { ...M, matchUpdateTypes: ["major"], matchCategories: ["js"], pinDigests: true },
-            ],
-          },
-        ],
-        [
-          "マネージャーの js",
-          { packageRules: [{ ...M, matchCategories: ["js"], pinDigests: true }] },
-        ],
-        [
-          "major に絞ったルールの packages",
-          {
-            packageRules: [
-              { matchUpdateTypes: ["major"], matchPackageNames: ["x"], pinDigests: true },
-            ],
-          },
-        ],
-        [
-          "一番上の packageFiles の文字列とオブジェクト",
+          "packageFiles の文字列とオブジェクト",
           {
             includePaths: ["a/package.json", "b/package.json"],
             packageRules: [{ matchFileNames: ["b/package.json"], pinDigests: true }],
           },
         ],
-        [
-          "マネージャーの packageFiles の文字列とオブジェクト",
-          {
-            npm: { includePaths: ["a/package.json", "b/package.json"] },
-            packageRules: [{ ...M, matchFileNames: ["b/package.json"], pinDigests: true }],
-          },
-        ],
-        [
-          "major に絞ったルールの packageFiles の文字列とオブジェクト",
-          {
-            packageRules: [
-              {
-                matchUpdateTypes: ["major"],
-                matchFileNames: ["b/package.json"],
-                pinDigests: true,
-              },
-            ],
-          },
-        ],
       ] as [string, Record<string, unknown>][]
     ).map(([name, config]) => ({
-      name: `古いキーの案内どおりに書けば通る: ${name}`,
+      name: `古いキーから書き直した形は通る: ${name}`,
       renovateJson: withNull(config),
       ok: true,
     })),

@@ -372,17 +372,14 @@ function nestedRuleWait(rule: unknown, path: string): Failure | null {
 }
 
 // ブロックや入れ子の packageRules に書き直すとまた落ちうるので、どこに書いてあっても一番上へ案内する。
-// includePaths は一番上かマネージャーの設定でしか効かず、場所を変えると対象のファイルが変わる。
 function legacyHint(key: string): string {
+  const caution = "絞り込みや設定の効く範囲が変わることがあるので、元と同じになるか確かめる";
   if (key === "packageFiles") {
-    return (
-      "パスは同じ場所の includePaths に書く (ルールの中では効かないので消す)。" +
-      "ファイルごとの設定は、一番上の packageRules に matchFileNames で絞った別のルールとして書く。外側の絞り込み (matchManagers・matchUpdateTypes など) も写す"
-    );
+    return `パスは includePaths に、ファイルごとの設定は一番上の packageRules に matchFileNames で絞って書き直す。${caution}`;
   }
   const isRules = key === "packages" || key === "pathRules";
-  const rule = isRules ? "別のルール" : ` matchCategories: ["${key}"] の別のルール`;
-  return `Renovate が読み込むときにルールへ書き換えるので、一番上の packageRules に${rule}として書く。外側の絞り込み (matchManagers・matchUpdateTypes など) も写す`;
+  const narrow = isRules ? "" : ` matchCategories: ["${key}"] で絞って`;
+  return `一番上の packageRules に${narrow}書き直す。${caution}`;
 }
 
 // 古いキーが設定として書いてあれば、落とす理由を返す。

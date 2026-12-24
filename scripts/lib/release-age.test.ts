@@ -251,12 +251,33 @@ describe("checkLockFileMaintenanceAge", () => {
     "ruby",
     "rust",
   ];
-  const LEGACY: [string, unknown][] = [
-    ...LANGUAGES.map((key): [string, unknown] => [key, { pinDigests: true }]),
-    ...["packages", "pathRules", "packageFiles"].map((key): [string, unknown] => [
+  const TO_RULES =
+    "Renovate が読み込むときにルールへ書き換えるので、一番上の packageRules に別のルールとして書く (外側に絞り込みがあれば matchUpdateTypes などで写す)";
+  const TO_INCLUDE_PATHS =
+    "ファイルの場所は includePaths (一番上かマネージャーの設定の直下) に、ファイルごとの設定は一番上の packageRules に matchFileNames で絞って書く";
+  // 名前・キー・値・期待する案内
+  const LEGACY: [string, string, unknown, string][] = [
+    ...LANGUAGES.map((key): [string, string, unknown, string] => [
       key,
-      [{ matchPackageNames: ["x"] }],
+      key,
+      { pinDigests: true },
+      TO_RULES,
     ]),
+    ["packages", "packages", [{ matchPackageNames: ["x"] }], TO_RULES],
+    ["pathRules", "pathRules", [{ matchPackageNames: ["x"] }], TO_RULES],
+    ["packageFiles の文字列", "packageFiles", ["a/package.json"], TO_INCLUDE_PATHS],
+    [
+      "packageFiles のオブジェクト",
+      "packageFiles",
+      [{ packageFile: "a/package.json", pinDigests: true }],
+      TO_INCLUDE_PATHS,
+    ],
+    [
+      "packageFiles の文字列とオブジェクト",
+      "packageFiles",
+      ["a/package.json", { packageFile: "b/package.json", pinDigests: true }],
+      TO_INCLUDE_PATHS,
+    ],
   ];
   const legacyAt: [string, (config: Record<string, unknown>) => Record<string, unknown>, string][] =
     [
@@ -279,6 +300,16 @@ describe("checkLockFileMaintenanceAge", () => {
         "packageRules[0].packageRules[0].",
       ],
       ["force", (config) => ({ force: config }), "force."],
+      [
+        "major のブロック",
+        (config) => ({ packageRules: [{ ...M, major: config }] }),
+        "packageRules[0].major.",
+      ],
+      [
+        "入れ子の内のルールの major のブロック",
+        (config) => ({ packageRules: [{ ...M, packageRules: [{ major: config }] }] }),
+        "packageRules[0].packageRules[0].major.",
+      ],
     ];
   const LFM_RULES_NEST = {
     ...M,
@@ -1206,14 +1237,40 @@ describe("checkLockFileMaintenanceAge", () => {
       message: new RegExp(`^renovate\\.json の ${escapeRegExp(at)} .*${escapeRegExp(why)}`),
     })),
     // 古いキーは中身にかかわらず、Renovate が設定として読む場所なら落とす
-    ...LEGACY.flatMap(([key, value]) =>
+    ...LEGACY.flatMap(([name, key, value, hint]) =>
       legacyAt.map(([where, place, at]) => ({
-        name: `古いキー ${key} (${where})`,
+        name: `古いキー ${name} (${where})`,
         renovateJson: withNull(place({ [key]: value })),
         ok: false,
-        message: new RegExp(`^renovate\\.json の ${escapeRegExp(`${at}${key}`)} は古いキー`),
+        message: new RegExp(
+          `^renovate\\.json の ${escapeRegExp(`${at}${key}`)} は古いキー。${escapeRegExp(hint)}$`,
+        ),
       })),
     ),
+    ...(
+      [
+        [
+          "major の中の js",
+          {
+            packageRules: [
+              { ...M, matchUpdateTypes: ["major"], matchCategories: ["js"], pinDigests: true },
+            ],
+          },
+        ],
+        [
+          "packageFiles の文字列とオブジェクト",
+          {
+            includePaths: ["a/package.json", "b/package.json"],
+            packageRules: [{ matchFileNames: ["b/package.json"], pinDigests: true }],
+          },
+        ],
+        ["マネージャーの packageFiles", { npm: { includePaths: ["a/package.json"] } }],
+      ] as [string, Record<string, unknown>][]
+    ).map(([name, config]) => ({
+      name: `古いキーの案内どおりに書けば通る: ${name}`,
+      renovateJson: withNull(config),
+      ok: true,
+    })),
     // 名前が違うものと値が文字列のものは、Renovate がルールに書き換えないので通す。vulnerabilityAlerts の中は
     // 書き換わるが、脆弱性の更新にだけ重なるので対象外
     ...(

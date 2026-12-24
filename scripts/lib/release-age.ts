@@ -194,6 +194,11 @@ const LANGUAGE_KEYS: readonly string[] = [
   "rust",
 ];
 
+// 中身がルールの並びになるキー。packages・pathRules・packageFiles は古い書き方で、Renovate は読み込むときに
+// packageRules へ移す (lib/config/migrations/custom/)。dependencies などの依存の種類のキーもルールになるが、
+// matchDepTypes が付いて lockFileMaintenance には当たらないので見ない。
+const RULE_LIST_KEYS: readonly string[] = ["packageRules", "packages", "pathRules", "packageFiles"];
+
 // lockfile の作り直し (lockFileMaintenance) には版の公開日が無く、全体の minimumReleaseAge を引き継ぐと
 // renovate/stability-days が保留のまま残る (PR が作られないこともある) ので、待たない設定のままかを確かめる。
 // Renovate は lockFileMaintenance の設定の後に packageRules を当てるので、matchUpdateTypes で
@@ -251,7 +256,7 @@ function findWait(node: unknown, path: string): Failure | null {
     }
     const keyPath = join(path, key);
     let found: Failure | null = null;
-    if (key === "packageRules" && Array.isArray(value)) {
+    if (RULE_LIST_KEYS.includes(key) && Array.isArray(value)) {
       for (const [i, rule] of value.entries()) {
         found = findRuleWait(rule, `${keyPath}[${i}]`);
         if (found !== null) {
@@ -276,8 +281,9 @@ function findWait(node: unknown, path: string): Failure | null {
 // 入れ子の packageRules は、Renovate が外と内のルールを重ねて平らにする (lib/config/migration.ts)。重ね方は
 // キーごとに違い (matchUpdateTypes は並べてつなぐ、lockFileMaintenance: true は { enabled: true } として
 // 中身ごと重ねる、など)、検査で写しきれないので、入れ子の中では待つ期間と lockFileMaintenance を書かせない。
+// ルールの中の言語のキーや packages なども内のルールになり、外の matchUpdateTypes とつながるので入れ子とみなす。
 function findRuleWait(rule: unknown, path: string): Failure | null {
-  if (Array.isArray(field(rule, "packageRules"))) {
+  if (hasInnerRules(rule)) {
     return nestedRuleWait(rule, path);
   }
   if (excludesLockFileMaintenance(field(rule, "matchUpdateTypes"))) {
@@ -315,19 +321,41 @@ function nestedRuleWait(rule: unknown, path: string): Failure | null {
       message: `renovate.json の ${path} の ${key} ${JSON.stringify(value)} が入れ子の packageRules の中にある。入れ子の packageRules の中では待つ期間と lockFileMaintenance を書かない (Renovate の重ね方を検査で再現しきれないため)`,
     };
   }
-  const nested = field(rule, "packageRules");
-  if (Array.isArray(nested)) {
+  for (const key of RULE_LIST_KEYS) {
+    const nested = field(rule, key);
+    if (!Array.isArray(nested)) {
+      continue;
+    }
     for (const [i, inner] of nested.entries()) {
-      const found = nestedRuleWait(inner, `${path}.packageRules[${i}]`);
+      const found = nestedRuleWait(inner, `${path}.${key}[${i}]`);
       if (found !== null) {
         return found;
       }
     }
   }
-  // 言語のキー (js など) は Renovate が matchCategories のルールに書き換えるので、どの段もほかのキーの中を探す。
-  // 内のルールは上で調べ終えている。packageRules ごと渡すと段ごとに辿り直し、時間が段の数の 2 の累乗で増える。
-  const { packageRules: _, ...rest } = rule as Record<string, unknown>;
-  return findWait(rest, path);
+  for (const key of LANGUAGE_KEYS) {
+    const found = nestedRuleWait(field(rule, key), join(path, key));
+    if (found !== null) {
+      return found;
+    }
+  }
+  // マネージャーの設定などほかのキーの中も探す。内のルールは上で調べ終えている。内のルールごと渡すと段ごとに
+  // 辿り直し、時間が段の数の 2 の累乗で増える。
+  const rest = Object.entries(rule).filter(
+    ([key]) => !RULE_LIST_KEYS.includes(key) && !LANGUAGE_KEYS.includes(key),
+  );
+  return findWait(Object.fromEntries(rest), path);
+}
+
+// 内のルールになるもの (packageRules などの並び・言語のキーの中身) を持つか。
+function hasInnerRules(rule: unknown): boolean {
+  return (
+    RULE_LIST_KEYS.some((key) => Array.isArray(field(rule, key))) ||
+    LANGUAGE_KEYS.some((key) => {
+      const value = field(rule, key);
+      return typeof value === "object" && value !== null && !Array.isArray(value);
+    })
+  );
 }
 
 // 待つ期間が書いてあれば、落とす理由を返す。null か無ければ null。

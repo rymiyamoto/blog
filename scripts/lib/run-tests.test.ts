@@ -34,6 +34,22 @@ describe("run-tests の終了コード", () => {
       want: 0,
     },
     { name: "当たるファイルが無ければ 1", patterns: [fixture("nothing-*.ts")], want: 1 },
+    {
+      name: "ほかの glob が当たっていても、何にも当たらない glob があれば 1",
+      patterns: [fixture("pass.ts"), fixture("nothing-*.ts")],
+      want: 1,
+    },
+    { name: "絶対パスで渡しても通れば 0", patterns: [join(root, fixture("pass.ts"))], want: 0 },
+    {
+      name: "絶対パスの glob で当てても通れば 0",
+      patterns: [join(root, fixture("pas*.ts"))],
+      want: 0,
+    },
+    {
+      name: "絶対パスで渡しても skip しか無ければ 1",
+      patterns: [join(root, fixture("skip-only.ts"))],
+      want: 1,
+    },
     { name: "glob を渡さなければ 2", patterns: [], want: 2 },
   ];
   // テストのプロセスから引き継ぐと、子の node:test がテストランナーの子として動いてしまう
@@ -44,6 +60,8 @@ describe("run-tests の終了コード", () => {
         cwd: root,
         env,
         encoding: "utf8",
+        // 子が止まったときに待ち続けず落とす
+        timeout: 30_000,
       });
       assert.equal(got.status, want, `${got.stdout}\n${got.stderr}`);
     });

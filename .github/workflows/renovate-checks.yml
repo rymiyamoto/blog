@@ -9,6 +9,7 @@ on:
       - Dockerfile
       - scripts/**
       - .github/workflows/renovate-checks.yml
+      - .github/workflows/actions.lock
   push:
     branches: [master]
     paths:
@@ -18,6 +19,7 @@ on:
       - Dockerfile
       - scripts/**
       - .github/workflows/renovate-checks.yml
+      - .github/workflows/actions.lock
 
 permissions:
   contents: read

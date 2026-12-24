@@ -13,7 +13,7 @@ if (patterns.length === 0) {
   process.exit(2);
 }
 
-// test:summary の file と突き合わせるので、絶対パスの glob で当てたものも作業ディレクトリからの相対にそろえる。
+// 突き合わせる先の test:summary が作業ディレクトリからの相対で数えるので、絶対パスの glob で当てたものもそろえる。
 const toRelative = (file: string) => relative(process.cwd(), resolve(file));
 const matches = patterns.map((pattern) => ({ pattern, files: globSync(pattern).map(toRelative) }));
 const files = [...new Set(matches.flatMap((match) => match.files))].sort();

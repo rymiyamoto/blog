@@ -6,7 +6,7 @@ const counts = (tests: number, skipped = 0, todo = 0): TestCounts => ({ tests, s
 
 describe("testRunProblems", () => {
   const pattern = "scripts/lib/*.test.ts";
-  // matches が無ければ、pattern 1 つが files に当たったものとする。
+  // glob ごとの当たり方を省いたケースは、1 つの glob が files のすべてに当たったとみなす。
   const cases: {
     name: string;
     matches?: PatternMatch[];

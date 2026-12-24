@@ -818,7 +818,7 @@ describe("checkLockFileMaintenanceAge", () => {
         [["lockfilemaintenance"], "大文字小文字の違いだけ"],
         [["major", "lockFileMAINTENANCE"], "大文字小文字の違いだけのものを含む"],
         [["major", "!minor"], "否定を含む"],
-        [[1], "文字列でない"],
+        [[1], "文字列でないものを含む"],
       ] as [unknown[], string][]
     ).map(([types, why]) => ({
       name: `matchUpdateTypes ${JSON.stringify(types)} は${why}なので lockFileMaintenance に当たりうる`,

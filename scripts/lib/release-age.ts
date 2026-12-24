@@ -149,10 +149,10 @@ export function checkReleaseAge(renovateJson: string, workspaceYaml: string): Ch
   return { ok: true, message: `一致: ${detail}` };
 }
 
-// matchUpdateTypes が lockFileMaintenance に当たらないと言い切れるか。Renovate は要素を glob (大文字と
-// 小文字を区別しない)・正規表現として読むので、否定 (!major)・glob (*、lock*)・正規表現 (/^lock/)・大文字違い
+// matchUpdateTypes が lockFileMaintenance に当たらないと言い切れるか。Renovate は要素を glob (大文字小文字を
+// 区別しない)・正規表現として読むので、否定 (!major)・glob (*、lock*)・正規表現 (/^lock/)・大文字小文字の違い
 // (LockFileMaintenance) は lockFileMaintenance にも当たりうる。英字だけの字面どおりの更新の種類を並べ、
-// 大文字と小文字を区別せずに lockFileMaintenance を含まないときだけ当たらないとみなす。
+// 大文字小文字を区別せずに lockFileMaintenance を含まないときだけ当たらないとみなす。
 // 空の matchUpdateTypes は何にも当たらず、ルールとして意味が無いので書き間違いとして落とす。
 function excludesLockFileMaintenance(types: unknown): boolean {
   if (!Array.isArray(types) || types.length === 0) {
@@ -391,7 +391,7 @@ function languageWait(language: unknown, path: string): Failure | null {
   return null;
 }
 
-// force の中身は mergeChildConfig (lib/config/utils.ts) が重ねるたびに最後に上書きするので、
+// 設定を重ねるたびに force の中身が最後に上書きされる (lib/config/utils.ts の mergeChildConfig) ので、
 // lockFileMaintenance の null も上書きしうる。どの深さの force も、中のルールの matchUpdateTypes も見ずに落とす。
 function findForceWait(node: unknown, path: string, inForce: boolean): Failure | null {
   if (Array.isArray(node)) {

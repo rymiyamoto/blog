@@ -1,52 +1,92 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { testRunProblems } from "./test-run.ts";
+import { type TestCounts, testRunProblems } from "./test-run.ts";
+
+const counts = (tests: number, skipped = 0, todo = 0): TestCounts => ({ tests, skipped, todo });
 
 describe("testRunProblems", () => {
   const patterns = ["scripts/lib/*.test.ts"];
-  const cases: { name: string; files: string[]; tests: [string, number][]; want: RegExp[] }[] = [
-    {
-      name: "ファイルが 0",
-      files: [],
-      tests: [],
-      want: [/ファイルが 1 つも見つからない: scripts\/lib\/\*\.test\.ts$/],
-    },
-    { name: "1 ファイルに 1 件", files: ["a.test.ts"], tests: [["a.test.ts", 1]], want: [] },
-    {
-      name: "1 ファイルに 0 件",
-      files: ["a.test.ts"],
-      tests: [["a.test.ts", 0]],
-      want: [/走っていない: a\.test\.ts$/],
-    },
-    {
-      name: "件数が無い (読み込めなかった・テストが無い)",
-      files: ["a.test.ts"],
-      tests: [],
-      want: [/走っていない: a\.test\.ts$/],
-    },
-    {
-      name: "複数のうち 0 件のものだけ",
-      files: ["a.test.ts", "b.test.ts", "c.test.ts"],
-      tests: [
-        ["a.test.ts", 30],
-        ["b.test.ts", 0],
-        ["c.test.ts", 1],
-      ],
-      want: [/走っていない: b\.test\.ts$/],
-    },
-    {
-      name: "走らせていないファイルの件数は見ない",
-      files: ["a.test.ts"],
-      tests: [
-        ["a.test.ts", 1],
-        ["other.test.ts", 0],
-      ],
-      want: [],
-    },
-  ];
-  for (const { name, files, tests, want } of cases) {
+  const cases: { name: string; files: string[]; counts: [string, TestCounts][]; want: RegExp[] }[] =
+    [
+      {
+        name: "ファイルが 0",
+        files: [],
+        counts: [],
+        want: [/ファイルが 1 つも見つからない: scripts\/lib\/\*\.test\.ts$/],
+      },
+      {
+        name: "1 ファイルに 1 件",
+        files: ["a.test.ts"],
+        counts: [["a.test.ts", counts(1)]],
+        want: [],
+      },
+      {
+        name: "1 ファイルに 0 件",
+        files: ["a.test.ts"],
+        counts: [["a.test.ts", counts(0)]],
+        want: [/^テストが 1 件も走っていない: a\.test\.ts$/],
+      },
+      {
+        name: "件数が無い (読み込めなかった・テストが無い)",
+        files: ["a.test.ts"],
+        counts: [],
+        want: [/^テストが 1 件も走っていない: a\.test\.ts$/],
+      },
+      {
+        name: "skip だけ",
+        files: ["a.test.ts"],
+        counts: [["a.test.ts", counts(2, 2, 0)]],
+        want: [/skip・todo のテストしか無く、1 件も走っていない: a\.test\.ts$/],
+      },
+      {
+        name: "todo だけ",
+        files: ["a.test.ts"],
+        counts: [["a.test.ts", counts(1, 0, 1)]],
+        want: [/skip・todo のテストしか無く、1 件も走っていない: a\.test\.ts$/],
+      },
+      {
+        name: "skip と todo だけ",
+        files: ["a.test.ts"],
+        counts: [["a.test.ts", counts(2, 1, 1)]],
+        want: [/skip・todo のテストしか無く、1 件も走っていない: a\.test\.ts$/],
+      },
+      {
+        name: "skip 1 件と走った 1 件",
+        files: ["a.test.ts"],
+        counts: [["a.test.ts", counts(2, 1, 0)]],
+        want: [],
+      },
+      {
+        name: "todo 1 件と走った 1 件",
+        files: ["a.test.ts"],
+        counts: [["a.test.ts", counts(2, 0, 1)]],
+        want: [],
+      },
+      {
+        name: "複数のうち 0 件のもの・skip だけのものだけ",
+        files: ["a.test.ts", "b.test.ts", "c.test.ts", "d.test.ts"],
+        counts: [
+          ["a.test.ts", counts(30, 3, 2)],
+          ["b.test.ts", counts(0)],
+          ["c.test.ts", counts(1)],
+          ["d.test.ts", counts(3, 3)],
+        ],
+        want: [/走っていない: b\.test\.ts$/, /走っていない: d\.test\.ts$/],
+      },
+      {
+        name: "走らせていないファイルの件数は見ない",
+        files: ["a.test.ts"],
+        counts: [
+          ["a.test.ts", counts(1)],
+          ["other.test.ts", counts(0)],
+          ["skipped.test.ts", counts(1, 1)],
+        ],
+        want: [],
+      },
+    ];
+  for (const { name, files, counts, want } of cases) {
     it(name, () => {
-      const got = testRunProblems(patterns, files, new Map(tests));
+      const got = testRunProblems(patterns, files, new Map(counts));
       assert.equal(got.length, want.length, JSON.stringify(got));
       for (const [i, re] of want.entries()) {
         assert.match(got[i] ?? "", re);

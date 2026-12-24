@@ -23,6 +23,16 @@ describe("run-tests の終了コード", () => {
       patterns: [fixture("pass.ts"), fixture("suite-only.ts")],
       want: 1,
     },
+    {
+      name: "skip・todo のテストしか無いファイルがあれば 1",
+      patterns: [fixture("pass.ts"), fixture("skip-only.ts")],
+      want: 1,
+    },
+    {
+      name: "skip のテストがあっても走るテストがあれば 0",
+      patterns: [fixture("skip-and-pass.ts")],
+      want: 0,
+    },
     { name: "当たるファイルが無ければ 1", patterns: [fixture("nothing-*.ts")], want: 1 },
     { name: "glob を渡さなければ 2", patterns: [], want: 2 },
   ];

@@ -179,6 +179,21 @@ const KNOWN_PRESETS: readonly string[] = [
 // 起きるので、minimumReleaseAge: null と並べて書いても stabilityDays の側が勝つ。
 const AGE_KEYS = ["minimumReleaseAge", "stabilityDays"] as const;
 
+// Renovate (45.49.8) が matchCategories のルールに書き換える言語のキー (lib/config/migration.ts)。直下の値は
+// matchUpdateTypes の無いルールと同じく lockFileMaintenance にも当たりうる。
+const LANGUAGE_KEYS: readonly string[] = [
+  "docker",
+  "dotnet",
+  "golang",
+  "java",
+  "js",
+  "node",
+  "php",
+  "python",
+  "ruby",
+  "rust",
+];
+
 // lockfile の作り直し (lockFileMaintenance) には版の公開日が無く、全体の minimumReleaseAge を引き継ぐと
 // renovate/stability-days が保留のまま残る (PR が作られないこともある) ので、待たない設定のままかを確かめる。
 // Renovate は lockFileMaintenance の設定の後に packageRules を当てるので、matchUpdateTypes で
@@ -211,6 +226,7 @@ export function checkLockFileMaintenanceAge(renovateJson: string): CheckResult {
   }
 
   return (
+    findForceWait(config, "", false) ??
     findWait(config, "") ?? {
       ok: true,
       message: "lockFileMaintenance は待たない (minimumReleaseAge: null)",
@@ -247,6 +263,8 @@ function findWait(node: unknown, path: string): Failure | null {
     } else {
       if (key === "lockFileMaintenance") {
         found = lockFileMaintenanceWait(value, keyPath);
+      } else if (LANGUAGE_KEYS.includes(key)) {
+        found = languageWait(value, keyPath);
       }
       found ??= findWait(value, keyPath);
     }
@@ -272,10 +290,12 @@ function findRuleWait(rule: unknown, path: string): Failure | null {
     if (ruleAge === undefined || ruleAge === null) {
       continue;
     }
-    return {
-      ok: false,
-      message: `renovate.json の ${path} の ${key} ${JSON.stringify(ruleAge)} が lockFileMaintenance にも当たる。matchUpdateTypes で lockFileMaintenance 以外の更新の種類 (major など。大文字と小文字の違いは同じとみなす) を字面どおりに並べて絞る`,
-    };
+    return (
+      staleZero(`${path} の ${key}`, key, ruleAge) ?? {
+        ok: false,
+        message: `renovate.json の ${path} の ${key} ${JSON.stringify(ruleAge)} が lockFileMaintenance にも当たる。matchUpdateTypes で lockFileMaintenance 以外の更新の種類 (major など。大文字と小文字の違いは同じとみなす) を字面どおりに並べて絞る`,
+      }
+    );
   }
   return findWait(rule, path);
 }
@@ -283,7 +303,8 @@ function findRuleWait(rule: unknown, path: string): Failure | null {
 // 外のルールの値も matchUpdateTypes も内のルールへ重なるので、どの段のルールも matchUpdateTypes にかかわらず
 // 落とす。lockFileMaintenance は値の形 (true・false・null・中身) で重なり方が変わるので、キーがあれば落とす。
 function nestedRuleWait(rule: unknown, path: string): Failure | null {
-  if (typeof rule !== "object" || rule === null) {
+  // 配列のルールは Renovate の設定の誤りで、そのまま辿ると添字をキーとして読んでしまう
+  if (typeof rule !== "object" || rule === null || Array.isArray(rule)) {
     return null;
   }
   for (const key of [...AGE_KEYS, "lockFileMaintenance"]) {
@@ -316,13 +337,76 @@ function lockFileMaintenanceWait(lockFileMaintenance: unknown, path: string): Fa
   for (const key of AGE_KEYS) {
     const value = field(lockFileMaintenance, key);
     if (value !== undefined && value !== null) {
-      return {
-        ok: false,
-        message: `renovate.json の ${path}.${key} ${JSON.stringify(value)} が lockFileMaintenance を待たせることがある。消すか null にする`,
-      };
+      return (
+        staleZero(`${path}.${key}`, key, value) ?? {
+          ok: false,
+          message: `renovate.json の ${path}.${key} ${JSON.stringify(value)} が lockFileMaintenance を待たせることがある。消すか null にする`,
+        }
+      );
     }
   }
   return null;
+}
+
+// 言語のキーの直下に待つ期間 (null を除く) があれば、落とす理由を返す。
+function languageWait(language: unknown, path: string): Failure | null {
+  for (const key of AGE_KEYS) {
+    const value = field(language, key);
+    if (value === undefined || value === null) {
+      continue;
+    }
+    return (
+      staleZero(`${path} の ${key}`, key, value) ?? {
+        ok: false,
+        message: `renovate.json の ${path} の ${key} ${JSON.stringify(value)} が lockFileMaintenance にも当たる。言語のキーの直下には書かず、matchUpdateTypes で絞った packageRules に書く`,
+      }
+    );
+  }
+  return null;
+}
+
+// force の中身は mergeChildConfig (lib/config/utils.ts) が重ねるたびに最後に上書きするので、
+// lockFileMaintenance の null も上書きしうる。どの深さの force も、中のルールの matchUpdateTypes も見ずに落とす。
+function findForceWait(node: unknown, path: string, inForce: boolean): Failure | null {
+  if (Array.isArray(node)) {
+    for (const [i, item] of node.entries()) {
+      const found = findForceWait(item, `${path}[${i}]`, inForce);
+      if (found !== null) {
+        return found;
+      }
+    }
+    return null;
+  }
+  if (typeof node !== "object" || node === null) {
+    return null;
+  }
+  for (const [key, value] of Object.entries(node)) {
+    if (inForce && (AGE_KEYS as readonly string[]).includes(key) && value !== null) {
+      return (
+        staleZero(`${path} の ${key}`, key, value) ?? {
+          ok: false,
+          message: `renovate.json の ${path} の ${key} ${JSON.stringify(value)} は force の中にある。force の中身はどの設定より後に重なり lockFileMaintenance も待たせるので、待つ期間を書かない`,
+        }
+      );
+    }
+    const found = findForceWait(value, join(path, key), inForce || key === "force");
+    if (found !== null) {
+      return found;
+    }
+  }
+  return null;
+}
+
+// Renovate は stabilityDays: 0 を minimumReleaseAge: null に書き換えるので待たないが、古いキーは消して
+// minimumReleaseAge で書かせる。
+function staleZero(at: string, key: string, value: unknown): Failure | null {
+  if (key !== "stabilityDays" || value !== 0) {
+    return null;
+  }
+  return {
+    ok: false,
+    message: `renovate.json の ${at} 0 は古いキー。stabilityDays は消し、待つ期間は minimumReleaseAge で書く`,
+  };
 }
 
 // どの深さの extends も見て、KNOWN_PRESETS に無いものを返す。無ければ null。

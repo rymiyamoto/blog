@@ -200,7 +200,7 @@ const LEGACY_KEYS: readonly string[] = [
 ];
 
 // Renovate (45.49.8) がルールの中から別のルールに分ける、更新の種類ごとのブロック (lib/config/massage.ts)。
-// 分けたルールは外の matchUpdateTypes にその種類を足したものになり、ブロックの中に matchUpdateTypes があればそれが勝つ。
+// 分けたルールは外の matchUpdateTypes にその種類を足したものになる。
 const UPDATE_TYPE_BLOCKS = ["major", "minor", "patch", "pin", "digest", "rollback"] as const;
 
 // lockfile の作り直し (lockFileMaintenance) には版の公開日が無く、全体の minimumReleaseAge を引き継ぐと
@@ -288,7 +288,7 @@ function findWait(node: unknown, path: string): Failure | null {
 // キーごとに違い (matchUpdateTypes は並べてつなぐ、lockFileMaintenance: true は { enabled: true } として
 // 中身ごと重ねる、など)、検査で写しきれないので、入れ子の中では待つ期間と lockFileMaintenance を書かせない。
 function findRuleWait(rule: unknown, path: string): Failure | null {
-  const legacy = legacyKey(rule, path) ?? updateTypesKey(rule, path);
+  const legacy = legacyKey(rule, path) ?? unclearUpdateTypes(rule, path);
   if (legacy !== null) {
     return legacy;
   }
@@ -296,18 +296,16 @@ function findRuleWait(rule: unknown, path: string): Failure | null {
     return nestedRuleWait(rule, path);
   }
   const types = field(rule, "matchUpdateTypes");
-  for (const key of UPDATE_TYPE_BLOCKS) {
-    const block = field(rule, key);
-    const reaches = [types, field(block, "matchUpdateTypes")].some(
-      (t) => t !== undefined && !excludesLockFileMaintenance(t),
-    );
-    const found = reaches ? ruleAgeWait(block, `${path}.${key}`) : null;
-    if (found !== null) {
-      return found;
-    }
-  }
   if (excludesLockFileMaintenance(types)) {
     return null;
+  }
+  if (types !== undefined) {
+    for (const key of UPDATE_TYPE_BLOCKS) {
+      const found = ruleAgeWait(field(rule, key), `${path}.${key}`);
+      if (found !== null) {
+        return found;
+      }
+    }
   }
   return ruleAgeWait(rule, path) ?? findWait(rule, path);
 }
@@ -337,7 +335,7 @@ function nestedRuleWait(rule: unknown, path: string): Failure | null {
   if (typeof rule !== "object" || rule === null || Array.isArray(rule)) {
     return null;
   }
-  const legacy = updateTypesKey(rule, path);
+  const legacy = unclearUpdateTypes(rule, path);
   if (legacy !== null) {
     return legacy;
   }
@@ -388,15 +386,25 @@ function legacyKey(node: unknown, path: string): Failure | null {
 }
 
 // Renovate はルールの updateTypes を matchUpdateTypes に改名し (lib/config/migrations/custom/package-rules-migration.ts)、
-// 両方あれば後に書いたほうが勝つので、matchUpdateTypes だけを見ても絞れているか分からない。
-function updateTypesKey(rule: unknown, path: string): Failure | null {
-  if (field(rule, "updateTypes") === undefined) {
-    return null;
+// 両方あれば後に書いたほうが勝つ。更新の種類ごとのブロックの matchUpdateTypes は、分けたルールで外のものを上書きする。
+// どちらもルールの matchUpdateTypes だけを見ても絞れているか分からないので、中身を見ずに落とす。
+function unclearUpdateTypes(rule: unknown, path: string): Failure | null {
+  if (field(rule, "updateTypes") !== undefined) {
+    return {
+      ok: false,
+      message: `renovate.json の ${path}.updateTypes は古いキー。matchUpdateTypes で書く`,
+    };
   }
-  return {
-    ok: false,
-    message: `renovate.json の ${path}.updateTypes は古いキー。matchUpdateTypes で書く`,
-  };
+  for (const key of UPDATE_TYPE_BLOCKS) {
+    if (field(field(rule, key), "matchUpdateTypes") === undefined) {
+      continue;
+    }
+    return {
+      ok: false,
+      message: `renovate.json の ${path}.${key}.matchUpdateTypes はルールの matchUpdateTypes を上書きする。${key} の中には書かず、${path}.matchUpdateTypes で絞る`,
+    };
+  }
+  return null;
 }
 
 // 待つ期間が書いてあれば、落とす理由を返す。null か無ければ null。

@@ -37,12 +37,19 @@ function unusableReason(tag: unknown): string | undefined {
   return RULES.find(({ pattern }) => pattern.test(text))?.reason;
 }
 
-/** ページを作れないか、作っても開けないタグを、直す記事の場所と直し方が分かる文にして返す。 */
+/** 配列でない tags と、ページを作れないか作っても開けないタグを、直す記事の場所と直し方が分かる文にして返す。 */
 export function unusableTagProblems(posts: TaggedPost[]): string[] {
-  return posts.flatMap(({ file, tags }) =>
-    (Array.isArray(tags) ? tags : []).flatMap((tag) => {
+  return posts.flatMap(({ file, tags }) => {
+    // YAML では、値を書かない「tags:」は null になる
+    if (tags === undefined || tags === null) {
+      return [];
+    }
+    if (!Array.isArray(tags)) {
+      return [`${file} の tags が配列ではありません (例: tags: [web開発, 雑記])`];
+    }
+    return tags.flatMap((tag) => {
       const reason = unusableReason(tag);
       return reason === undefined ? [] : [`${file} のタグ「${tag}」は使えません: ${reason}`];
-    }),
-  );
+    });
+  });
 }

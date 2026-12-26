@@ -53,9 +53,28 @@ describe("unusableTagProblems", () => {
   }
 
   const slash = "は使えません: / は使えません (例: CI/CD → CI-CD)";
+  const notArray = "の tags が配列ではありません (例: tags: [web開発, 雑記])";
   const postCases: { name: string; posts: TaggedPost[]; problems: string[] }[] = [
     { name: "記事なし", posts: [], problems: [] },
-    { name: "タグなし", posts: [{ file: "a.md", tags: undefined }, { file: "b.md", tags: [] }], problems: [] },
+    {
+      name: "タグなし",
+      posts: [undefined, null, []].map((tags) => ({ file: "a.md", tags })),
+      problems: [],
+    },
+    ...["web開発", "", "a/b", 2026, 0, true, false, new Date(0), { a: "b" }].map((tags) => ({
+      name: `配列でない tags: ${JSON.stringify(tags)}`,
+      posts: [{ file: "a.md", tags }],
+      problems: [`a.md ${notArray}`],
+    })),
+    {
+      name: "配列でない tags とほかの記事の使えないタグをどちらも挙げる",
+      posts: [
+        { file: "a.md", tags: "x" },
+        { file: "b.md", tags: ["a/b"] },
+        { file: "c.md", tags: "y" },
+      ],
+      problems: [`a.md ${notArray}`, `b.md のタグ「a/b」${slash}`, `c.md ${notArray}`],
+    },
     {
       name: "使えないものをすべて挙げる",
       posts: [

@@ -16,11 +16,13 @@ function formatDate(dateStr: string): string {
 function getPosts() {
   const postsDir = getDocsPath('posts')
   const files = selectPostFiles(fs.readdirSync(postsDir))
-  return files.map(file => {
-    const fullPath = path.join(postsDir, file)
-    const raw = fs.readFileSync(fullPath, 'utf-8')
-    const { data, content } = matter(raw)
+  const parsed = files.map(file => {
+    const { data, content } = matter(fs.readFileSync(path.join(postsDir, file), 'utf-8'))
+    return { file, data, content }
+  })
+  exitOnUnusableTags(parsed.map(({ file, data }) => ({ file: `docs/posts/${file}`, tags: data.tags })))
 
+  return parsed.map(({ file, data, content }) => {
     return {
       title: data.title || 'タイトルなし',
       date: formatDate(data.date || ''),
@@ -96,6 +98,5 @@ ${renderPostCardList(latestPosts)}`
 }
 
 const posts = getPosts()
-exitOnUnusableTags(posts.map(post => ({ file: `docs${post.path}.md`, tags: post.tags })))
 generateLatestSection(posts)
 generateTagPages(posts)

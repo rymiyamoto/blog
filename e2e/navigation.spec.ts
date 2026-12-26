@@ -41,7 +41,7 @@ for (const tag of tags) {
   }) => {
     await open(page, "/");
     if (isMobile) {
-      await page.getByRole("button", { name: "Menu", exact: true }).click();
+      await page.locator('button[aria-controls="VPSidebarNav"]').click();
     }
     await page
       .getByRole("navigation", { name: "Sidebar Navigation" })

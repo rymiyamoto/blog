@@ -1,0 +1,62 @@
+name: E2E
+
+on:
+  pull_request:
+    paths:
+      - docs/**
+      - e2e/**
+      - playwright.config.ts
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - mise.toml
+      - .github/workflows/e2e.yml
+      - .github/workflows/actions.lock
+  push:
+    branches: [master]
+    paths:
+      - docs/**
+      - e2e/**
+      - playwright.config.ts
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - mise.toml
+      - .github/workflows/e2e.yml
+      - .github/workflows/actions.lock
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  e2e:
+    name: E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: mise.toml
+          cache: pnpm
+      - name: Check Node.js version
+        run: node scripts/check-renovate.ts node-version
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Run e2e tests
+        run: pnpm e2e
+      - uses: actions/upload-artifact@v7.0.2
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          # ビルドで落ちたときはレポートができない
+          if-no-files-found: ignore
+          retention-days: 7

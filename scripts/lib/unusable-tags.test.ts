@@ -56,6 +56,9 @@ describe("unusableTagProblems", () => {
   const notArray = "の tags が配列ではありません (例: tags: [web開発, 雑記])";
   const notText =
     "は使えません: 文字列として読めません。引用符で囲んでください (例: 2026-01-01 → '2026-01-01'、Vue: 入門 → 'Vue: 入門')";
+  const collision = (file: string, tag: string, firstFile: string, firstTag: string) =>
+    `${file} のタグ「${tag}」は ${firstFile} のタグ「${firstTag}」とページのファイル名がぶつかります。` +
+    "大文字と小文字、濁点などの文字コードを片方にそろえてください";
   const postCases: { name: string; posts: TaggedPost[]; problems: string[] }[] = [
     { name: "記事なし", posts: [], problems: [] },
     {
@@ -87,6 +90,37 @@ describe("unusableTagProblems", () => {
       posts: [{ file: "a.md", tags: [tag] }],
       problems: [`a.md のタグ「${shown}」${notText}`],
     })),
+    {
+      name: "同じタグや、似ているだけのタグはぶつからない",
+      posts: [
+        { file: "a.md", tags: ["web", "web", 2026] },
+        { file: "b.md", tags: ["web", "webs", "ｗｅｂ", "2026", "か", "が"] },
+      ],
+      problems: [],
+    },
+    {
+      name: "大文字と小文字だけ違うタグ",
+      posts: [
+        { file: "a.md", tags: ["Web"] },
+        { file: "b.md", tags: ["Web", "x"] },
+        { file: "c.md", tags: ["web"] },
+        { file: "d.md", tags: ["WEB"] },
+      ],
+      problems: [collision("c.md", "web", "a.md", "Web"), collision("d.md", "WEB", "a.md", "Web")],
+    },
+    {
+      name: "同じ記事の中でぶつかるタグ",
+      posts: [{ file: "a.md", tags: ["Web", "web"] }],
+      problems: [collision("a.md", "web", "a.md", "Web")],
+    },
+    {
+      name: "Unicode 正規化だけ違うタグ",
+      posts: [
+        { file: "a.md", tags: ["\u304c"] },
+        { file: "b.md", tags: ["\u304b\u3099"] },
+      ],
+      problems: [collision("b.md", "\u304b\u3099", "a.md", "\u304c")],
+    },
     {
       name: "使えないものをすべて挙げる",
       posts: [

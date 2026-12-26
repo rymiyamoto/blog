@@ -30,7 +30,7 @@ const normalize = (text: string) => text.normalize("NFC");
 
 // 大文字と小文字を区別しないファイルシステムの git は、つづりだけ変えたタグのページを古いファイル名のまま記録する。
 // 中身とファイル名のつづりが違っても作ったページとみなせるよう、大文字と小文字もそろえる。
-const fold = (text: string) => normalize(text).toLowerCase();
+export const fold = (text: string) => normalize(text).toLowerCase();
 
 function isGenerated(tag: string, content: string): boolean {
   const head = fold(`${tagPageIntro(tag)}${LIST_HEAD}`);

@@ -1,3 +1,5 @@
+import { fold } from "./tag-page.ts";
+
 type Rule = { pattern: RegExp; reason: string };
 
 // タグはそのまま docs/tags/ の下のファイル名と、サイドバーのリンク先になる。ここに並べるのは、
@@ -37,8 +39,9 @@ function unusableReason(tag: unknown): string | undefined {
   return RULES.find(({ pattern }) => pattern.test(text))?.reason;
 }
 
-/** 配列でない tags と、ページを作れないか作っても開けないタグを、直す記事の場所と直し方が分かる文にして返す。 */
+/** 配列でない tags と、ページを作れないか作っても開けないタグと、ページのファイル名がぶつかるタグを、直す記事の場所と直し方が分かる文にして返す。 */
 export function unusableTagProblems(posts: TaggedPost[]): string[] {
+  const firstByFileName = new Map<string, { file: string; text: string }>();
   return posts.flatMap(({ file, tags }) => {
     // YAML では、値を書かない「tags:」は null になる
     if (tags === undefined || tags === null) {
@@ -49,11 +52,23 @@ export function unusableTagProblems(posts: TaggedPost[]): string[] {
     }
     return tags.flatMap((tag) => {
       const reason = unusableReason(tag);
-      if (reason === undefined) {
+      if (reason !== undefined) {
+        const shown = typeof tag === "object" ? JSON.stringify(tag) : tag;
+        return [`${file} のタグ「${shown}」は使えません: ${reason}`];
+      }
+      const text = String(tag);
+      // macOS などのファイルシステムは、大文字と小文字や Unicode 正規化だけが違う名前を同じファイルとして扱う
+      const first = firstByFileName.get(fold(text));
+      if (first === undefined) {
+        firstByFileName.set(fold(text), { file, text });
         return [];
       }
-      const shown = typeof tag === "object" ? JSON.stringify(tag) : tag;
-      return [`${file} のタグ「${shown}」は使えません: ${reason}`];
+      return first.text === text
+        ? []
+        : [
+            `${file} のタグ「${text}」は ${first.file} のタグ「${first.text}」とページのファイル名がぶつかります。` +
+              "大文字と小文字、濁点などの文字コードを片方にそろえてください",
+          ];
     });
   });
 }

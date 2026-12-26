@@ -1,9 +1,9 @@
 <template>
   <div class="sns-icons">
-    <a href="https://twitter.com/rymiyamoto129" target="_blank" rel="noopener">
+    <a href="https://twitter.com/rymiyamoto129" target="_blank" rel="noopener" aria-label="Twitter">
       <span class="sns-icon sns-icon-twitter"></span>
     </a>
-    <a href="https://github.com/rymiyamoto" target="_blank" rel="noopener">
+    <a href="https://github.com/rymiyamoto" target="_blank" rel="noopener" aria-label="GitHub">
       <span class="sns-icon sns-icon-github"></span>
     </a>
   </div>

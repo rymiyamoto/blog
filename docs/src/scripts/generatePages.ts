@@ -5,6 +5,7 @@ import { exitOnUnusableTags } from '@/utils/exitOnUnusableTags'
 import { getDocsPath } from '@/utils/paths';
 import { DUMMY_THUMBNAIL, MAX_DESCRIPTION_LENGTH, MAX_LATEST_POSTS } from '@/constants/post'
 import { excerpt } from '../../../scripts/lib/excerpt'
+import { selectPostFiles } from '../../../scripts/lib/post-files'
 import { findStaleTagPages, renderPostCardList, renderTagPage } from '../../../scripts/lib/tag-page'
 
 function formatDate(dateStr: string): string {
@@ -14,7 +15,7 @@ function formatDate(dateStr: string): string {
 
 function getPosts() {
   const postsDir = getDocsPath('posts')
-  const files = fs.readdirSync(postsDir)
+  const files = selectPostFiles(fs.readdirSync(postsDir))
   return files.map(file => {
     const fullPath = path.join(postsDir, file)
     const raw = fs.readFileSync(fullPath, 'utf-8')

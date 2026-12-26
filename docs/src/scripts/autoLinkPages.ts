@@ -4,6 +4,7 @@ import matter from 'gray-matter';
 import { exitOnUnusableTags } from '@/utils/exitOnUnusableTags';
 import { getDocsPath } from '@/utils/paths';
 import { escapeHtml } from '../../../scripts/lib/escape';
+import { selectPostFiles } from '../../../scripts/lib/post-files';
 import { replaceTagLinks } from '../../../scripts/lib/tag-links';
 
 type FrontMatter = {
@@ -17,10 +18,6 @@ type Post = {
   data: FrontMatter;
   content: string;
 };
-
-function getPostFiles(dir: string): string[] {
-  return fs.readdirSync(dir).filter(f => f.endsWith('.md'));
-}
 
 function extractDateFromFilename(filename: string): string {
   const match = filename.match(/^(\d{4}-\d{2}-\d{2})\.md$/);
@@ -72,7 +69,7 @@ function updatePostFile(post: Post, fm: FrontMatter, dir: string) {
 
 function autoLinkPages() {
   const postsDir = getDocsPath('posts');
-  const files = getPostFiles(postsDir);
+  const files = selectPostFiles(fs.readdirSync(postsDir));
   const posts = sortPostsByDate(loadPosts(files, postsDir));
   exitOnUnusableTags(posts.map(({ file, data }) => ({ file: `docs/posts/${file}`, tags: data.tags })));
   posts.forEach((post, i) => {

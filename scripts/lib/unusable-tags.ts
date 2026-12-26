@@ -1,15 +1,48 @@
-// タグはそのまま docs/tags/ の下のファイル名になる。"/" は別のディレクトリを指し、
-// "\" と "?" は VitePress のビルドがページのファイルを見つけられずに失敗する。
-const UNUSABLE = /[/\\?]/;
+type Rule = { pattern: RegExp; reason: string };
+
+// タグはそのまま docs/tags/ の下のファイル名と、サイドバーのリンク先になる。ここに並べるのは、
+// VitePress 1.6.4 か 2.0.0-alpha.21 で、ビルドに失敗するか、ページやリンクが壊れるもの。
+const RULES: Rule[] = [
+  { pattern: /^$/, reason: "空のタグです" },
+  { pattern: /[\0\t\n\r\u2028\u2029]/, reason: "タブや改行は使えません" },
+  { pattern: / $/, reason: "末尾に空白は置けません" },
+  { pattern: /\//, reason: "/ は使えません (例: CI/CD → CI-CD)" },
+  { pattern: /\\/, reason: "\\ は使えません (例: A\\B → A-B)" },
+  { pattern: /\?/, reason: "? は使えません (例: なぜ? → なぜ？)" },
+  { pattern: /#/, reason: "# は使えません (例: C# → CSharp)" },
+  { pattern: /%/, reason: "% は使えません (例: 100% → 100％)" },
+  { pattern: /^\./, reason: "先頭に . は置けません (例: .NET → dotNET)" },
+  // 本文の {{ }} は Vue の式として読まれる
+  { pattern: /\{\{/, reason: "{{ は使えません (例: {{a}} → {a})" },
+  // [a].md は VitePress の動的ルートのファイル名になる
+  { pattern: /\[\w+\]/, reason: "英数字だけを [ ] で囲めません (例: [a] → (a))" },
+  // VitePress がリンク先から拡張子を取り除く
+  { pattern: /\.(?:md|html)$/, reason: "末尾に .md や .html は置けません (例: index.html → index-html)" },
+  // VitePress がサイドバーのリンク先を String.replace の置き換え後の文字列に使うので、$1 などが化ける
+  { pattern: /\$(?:[$&']|0?1)/, reason: "$ のすぐ後に $ & ' 1 は置けません (例: $100 → 100ドル)" },
+];
 
 export type TaggedPost = { file: string; tags: unknown };
 
-/** ページを作れないタグを、直す記事の場所が分かる文にして返す。 */
+function unusableReason(tag: unknown): string | undefined {
+  // YAML では、引用符の無い 2026-01-01 は日付、値の無い項目は null になる
+  if (typeof tag === "object") {
+    return "文字列として読めません (例: 2026-01-01 → '2026-01-01')";
+  }
+  const text = String(tag);
+  // gen:page はタグごとの記事を普通のオブジェクトにまとめるので、もとからある名前とぶつかる
+  if (text in {}) {
+    return "JavaScript のオブジェクトにもとからある名前は使えません (例: constructor → コンストラクタ)";
+  }
+  return RULES.find(({ pattern }) => pattern.test(text))?.reason;
+}
+
+/** ページを作れないか、作っても開けないタグを、直す記事の場所と直し方が分かる文にして返す。 */
 export function unusableTagProblems(posts: TaggedPost[]): string[] {
   return posts.flatMap(({ file, tags }) =>
-    (Array.isArray(tags) ? tags : [])
-      .map(String)
-      .filter((tag) => UNUSABLE.test(tag))
-      .map((tag) => `${file} のタグ「${tag}」は使えません (/ \\ ? はタグに使えない文字です)`),
+    (Array.isArray(tags) ? tags : []).flatMap((tag) => {
+      const reason = unusableReason(tag);
+      return reason === undefined ? [] : [`${file} のタグ「${tag}」は使えません: ${reason}`];
+    }),
   );
 }

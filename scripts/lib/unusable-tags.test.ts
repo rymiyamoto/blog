@@ -3,31 +3,72 @@ import { describe, it } from "node:test";
 import { unusableTagProblems, type TaggedPost } from "./unusable-tags.ts";
 
 describe("unusableTagProblems", () => {
-  const post = (tags: unknown, file = "a.md"): TaggedPost => ({ file, tags });
-  const cases: { name: string; posts: TaggedPost[]; unusable: [file: string, tag: string][] }[] = [
-    { name: "記事なし", posts: [], unusable: [] },
-    { name: "タグなし", posts: [post(undefined), post([])], unusable: [] },
-    {
-      name: "使えるタグ",
-      posts: [post(["web開発", "Go(言語)", "Node.js", "Q&A", "<T>", `"'`, "..", 2026])],
-      unusable: [],
-    },
-    { name: "間の /", posts: [post(["CI/CD"])], unusable: [["a.md", "CI/CD"]] },
-    { name: "端の /", posts: [post(["/a", "a/"])], unusable: [["a.md", "/a"], ["a.md", "a/"]] },
-    { name: "docs/tags の外", posts: [post(["../index"])], unusable: [["a.md", "../index"]] },
-    { name: "\\ と ?", posts: [post(["a\\b", "a?"])], unusable: [["a.md", "a\\b"], ["a.md", "a?"]] },
+  const tagCases: { name: string; tags: unknown[]; reason?: string }[] = [
+    { name: "ふつうのタグ", tags: ["web開発", "Conference", "ポエム", "雑記", "a b", " a", "a\u3000"] },
+    { name: "使える記号", tags: ["C++", "Go(言語)", "it's", "Q&A", "<T>", `"'`, "a:b", "*", "a|b", "-", "🐼"] },
+    { name: "文字列でなくても書いたとおりに読める値", tags: [2026, 0, true, false] },
+
+    { name: "空", tags: [""], reason: "空のタグです" },
+    { name: "タブや改行", tags: ["a\0b", "a\tb", "a\nb", "a\rb", "a\u2028b", "a\u2029b"], reason: "タブや改行" },
+    { name: "末尾の空白", tags: [" ", "a "], reason: "末尾に空白" },
+    { name: "/", tags: ["CI/CD", "/a", "a/", "../index"], reason: "/ は" },
+    { name: "\\", tags: ["a\\b"], reason: "\\ は" },
+    { name: "?", tags: ["a?"], reason: "? は" },
+    { name: "#", tags: ["C#", "#a", "a #b"], reason: "# は" },
+    { name: "%", tags: ["100%", "%41", "a%b"], reason: "% は" },
+
+    { name: "先頭の .", tags: [".", "..", ".NET", ".md"], reason: "先頭に ." },
+    { name: "先頭でない .", tags: ["ASP.NET", "Node.js", "a.", "a..b"] },
+
+    { name: "{{", tags: ["{{", "{{ a }}", "a{{b"], reason: "{{ は" },
+    { name: "{{ でない波括弧", tags: ["{a}", "{ {", "}}"] },
+
+    { name: "[ ] で囲んだ英数字", tags: ["[a]", "[1]", "[a_1]", "a[b]c", "[[a]]"], reason: "英数字だけを [ ]" },
+    { name: "動的ルートにならない [ ]", tags: ["[", "a]b", "[]", "[あ]", "[a-b]", "[a b]"] },
+
+    { name: "末尾の .md と .html", tags: ["a.md", "index.html"], reason: "末尾に .md" },
+    { name: "取り除かれない拡張子", tags: ["a.md.b", "a.html b", "a.MD", "a.htm", "md", "html"] },
+
+    { name: "$ の置き換えの指定", tags: ["$$", "$&", "$'", "$1", "$01", "$100"], reason: "$ のすぐ後" },
+    { name: "置き換えの指定でない $", tags: ["$", "$a", "A$AP", "$0", "$2"] },
+
+    { name: "オブジェクトにもとからある名前", tags: ["constructor", "__proto__"], reason: "JavaScript の" },
+    { name: "似た別の名前", tags: ["Constructor", "prototype"] },
+
+    { name: "文字列として読めない値", tags: [null, new Date(0), ["a"], { a: "b" }], reason: "文字列として" },
+  ];
+  for (const { name, tags, reason } of tagCases) {
+    it(name, () => {
+      const problems = unusableTagProblems([{ file: "a.md", tags }]);
+      if (reason === undefined) {
+        assert.deepEqual(problems, []);
+        return;
+      }
+      assert.equal(problems.length, tags.length);
+      tags.forEach((tag, i) => {
+        const expected = `a.md のタグ「${tag}」は使えません: ${reason}`;
+        assert.equal(problems[i].slice(0, expected.length), expected);
+      });
+    });
+  }
+
+  const slash = "は使えません: / は使えません (例: CI/CD → CI-CD)";
+  const postCases: { name: string; posts: TaggedPost[]; problems: string[] }[] = [
+    { name: "記事なし", posts: [], problems: [] },
+    { name: "タグなし", posts: [{ file: "a.md", tags: undefined }, { file: "b.md", tags: [] }], problems: [] },
     {
       name: "使えないものをすべて挙げる",
-      posts: [post(["x", "a/b"]), post(["x"], "b.md"), post(["c/d", "x"], "c.md")],
-      unusable: [["a.md", "a/b"], ["c.md", "c/d"]],
+      posts: [
+        { file: "a.md", tags: ["x", "a/b"] },
+        { file: "b.md", tags: ["x"] },
+        { file: "c.md", tags: ["c/d", "x", "e/f"] },
+      ],
+      problems: [`a.md のタグ「a/b」${slash}`, `c.md のタグ「c/d」${slash}`, `c.md のタグ「e/f」${slash}`],
     },
   ];
-  for (const { name, posts, unusable } of cases) {
+  for (const { name, posts, problems } of postCases) {
     it(name, () => {
-      assert.deepEqual(
-        unusableTagProblems(posts),
-        unusable.map(([file, tag]) => `${file} のタグ「${tag}」は使えません (/ \\ ? はタグに使えない文字です)`),
-      );
+      assert.deepEqual(unusableTagProblems(posts), problems);
     });
   }
 });

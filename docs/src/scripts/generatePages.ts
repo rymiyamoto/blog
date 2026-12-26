@@ -85,7 +85,10 @@ function generateTagPages() {
   const tags = groupPostsByTag(posts)
 
   // 大文字と小文字を区別しないファイルシステムでは、先に書くと古いつづりのファイル名のまま上書きされる
-  removeStaleTagPages(tagsDir, Object.keys(tags))
+  // 記事が 0 件なら読み取り先の誤りとみなし、すべてのページを消してしまわないようにする
+  if (posts.length > 0) {
+    removeStaleTagPages(tagsDir, Object.keys(tags))
+  }
 
   Object.entries(tags).forEach(([tag, posts]) => {
     const tagFile = path.join(tagsDir, `${tag}.md`)

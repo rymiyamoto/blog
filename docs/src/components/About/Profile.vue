@@ -20,6 +20,8 @@
 .profile-icon {
   width: 100px;
   height: 100px;
+  /* 既定テーマの .vp-doc img の上下 16px の余白を消す */
+  margin: 0;
   border-radius: 50%;
   object-fit: cover;
 }

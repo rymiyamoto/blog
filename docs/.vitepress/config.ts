@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitepress'
 import path from 'path'
-import { getAllTags } from '../src/utils/tags'
-import { ogpEmbedPlugin } from './plugins/ogpEmbed'
+import { getAllTags } from '../src/utils/tags.ts'
+import { ogpEmbedPlugin } from './plugins/ogpEmbed.ts'
 
 const tagItems = getAllTags().map(tag => ({
   text: tag,
@@ -65,7 +65,7 @@ export default defineConfig({
   vite: {
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '../src'),
+        '@': path.resolve(import.meta.dirname, '../src'),
       },
     },
     plugins: [ogpEmbedPlugin()],

@@ -1,0 +1,6 @@
+[tools]
+node = "26.12.1"
+
+[settings]
+# pnpm の版は package.json の packageManager だけに書き、mise にもそこから読ませる
+idiomatic_version_file_enable_tools = ["pnpm"]

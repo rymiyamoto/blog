@@ -16,7 +16,7 @@ const brokenImages = (page: Page) =>
   page.locator("img").evaluateAll(async (elements) => {
     const images = (elements as HTMLImageElement[]).filter(
       // リンクカードの画像は外部の OGP の値しだいなので見ない
-      (img) => new URL(img.src).origin === location.origin && !img.closest(".link-card"),
+      (img) => !img.closest(".link-card") && new URL(img.src).origin === location.origin,
     );
     const results = await Promise.all(
       images.map((img) => {

@@ -1,4 +1,4 @@
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type Page, type Request } from "@playwright/test";
 
 type Fixtures = {
   allowedErrors: RegExp[];
@@ -6,24 +6,41 @@ type Fixtures = {
   noErrors: void;
 };
 
+// 記事の画像と同じファイルなら、読み込めないのはサイトの不備なので含めない
+const isOnlyInLinkCards = (request: Request) =>
+  request
+    .frame()
+    .evaluate((url) => {
+      const images = [...document.images].filter((img) => img.src === url);
+      return images.length > 0 && images.every((img) => img.closest(".link-card"));
+    }, request.url())
+    // 応答を待つ間にページを移ると評価できない。そのときは通信も取り消されている
+    .catch(() => false);
+
 export const test = base.extend<Fixtures>({
   allowedErrors: [[], { option: true }],
 
-  // 外のサイトの都合で落ちないよう、外部への通信は空の応答に差し替える。
+  // 外のサイトの都合で落ちないよう、外部への通信とリンクカードの画像は空の応答に差し替える。
+  // リンクカードの画像は、リンク先の og:image が相対パスだとこのサイトへの通信になる。
   // 止める (abort) とコンソールにエラーが出て、サイト自身のエラーと見分けにくくなる
   isolated: [
     async ({ context, baseURL }, use) => {
       const origin = new URL(baseURL!).origin;
-      await context.route(
-        (url) => url.origin !== origin,
-        (route) =>
-          route.fulfill({
-            status: 200,
-            headers: { "access-control-allow-origin": "*" },
-            contentType: route.request().resourceType() === "stylesheet" ? "text/css" : "text/plain",
-            body: "",
-          }),
-      );
+      await context.route("**", async (route, request) => {
+        const type = request.resourceType();
+        if (
+          new URL(request.url()).origin === origin &&
+          !(type === "image" && (await isOnlyInLinkCards(request)))
+        ) {
+          return route.fallback();
+        }
+        await route.fulfill({
+          status: 200,
+          headers: { "access-control-allow-origin": "*" },
+          contentType: type === "stylesheet" ? "text/css" : "text/plain",
+          body: "",
+        });
+      });
       await use();
     },
     { auto: true },

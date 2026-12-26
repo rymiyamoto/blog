@@ -5,6 +5,7 @@ const port = 5182;
 
 export default defineConfig({
   testDir: "e2e",
+  globalSetup: "./e2e/global-setup.ts",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   reporter: [
@@ -22,8 +23,8 @@ export default defineConfig({
   ],
   webServer: {
     command: `pnpm build && pnpm exec vitepress preview docs --port ${port}`,
-    url: `http://localhost:${port}`,
-    reuseExistingServer: false,
+    // url で待つと、ビルド中に別のプロセスがポートを取ったとき、その応答で始まってしまう
+    wait: { stdout: /Built site served at/ },
     stdout: "pipe",
     // ビルドはリンクカードの OGP を 1 件あたり最大 8 秒待つので、相手がまとめて落ちていても終わる長さにする
     timeout: 5 * 60 * 1000,

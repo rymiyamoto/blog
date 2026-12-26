@@ -43,6 +43,12 @@ describe("findStaleTagPages", () => {
     { name: "タグが 0 件", files: [page("old")], tags: [], stale: ["old.md"] },
     { name: "今のタグと前方だけ一致", files: [page("web")], tags: ["web開発"], stale: ["web.md"] },
     { name: "大文字と小文字は区別", files: [page("Web")], tags: ["web"], stale: ["Web.md"] },
+    {
+      name: "ファイル名だけ大文字と小文字が違う",
+      files: [page("web", "Web.md")],
+      tags: ["web"],
+      stale: ["Web.md"],
+    },
     { name: "点を含むタグ", files: [page("Node.js")], tags: ["Node.js"], stale: [] },
 
     { name: "ファイル名だけ NFD", files: [page(NFC, `${NFD}.md`)], tags: [NFC], stale: [] },

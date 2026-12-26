@@ -1,6 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 import matter from 'gray-matter'
+import { exitOnUnusableTags } from '@/utils/exitOnUnusableTags'
 import { getDocsPath } from '@/utils/paths';
 import { DUMMY_THUMBNAIL, MAX_DESCRIPTION_LENGTH, MAX_LATEST_POSTS } from '@/constants/post'
 import { excerpt } from '../../../scripts/lib/excerpt'
@@ -53,9 +54,8 @@ function removeStaleTagPages(tagsDir: string, tags: string[]) {
   })
 }
 
-function generateTagPages() {
+function generateTagPages(posts: any[]) {
   const tagsDir = getDocsPath('tags')
-  const posts = getPosts()
   const tags = groupPostsByTag(posts)
 
   fs.mkdirSync(tagsDir, { recursive: true })
@@ -74,9 +74,9 @@ function generateTagPages() {
   console.log(`Generated ${Object.keys(tags).length} tag pages.`)
 }
 
-function generateLatestSection() {
+function generateLatestSection(posts: any[]) {
   const indexFile = getDocsPath('index.md')
-  const latestPosts = getPosts().slice(0, MAX_LATEST_POSTS)
+  const latestPosts = posts.slice(0, MAX_LATEST_POSTS)
   const html = `---
 prev: false
 next: false
@@ -94,5 +94,7 @@ ${renderPostCardList(latestPosts)}`
   console.log(`Generated latest section with ${latestPosts.length} posts.`)
 }
 
-generateLatestSection()
-generateTagPages()
+const posts = getPosts()
+exitOnUnusableTags(posts.map(post => ({ file: `docs${post.path}.md`, tags: post.tags })))
+generateLatestSection(posts)
+generateTagPages(posts)

@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import matter from 'gray-matter';
+import { exitOnUnusableTags } from '@/utils/exitOnUnusableTags';
 import { getDocsPath } from '@/utils/paths';
 import { escapeHtml } from '../../../scripts/lib/escape';
 import { replaceTagLinks } from '../../../scripts/lib/tag-links';
@@ -73,6 +74,7 @@ function autoLinkPages() {
   const postsDir = getDocsPath('posts');
   const files = getPostFiles(postsDir);
   const posts = sortPostsByDate(loadPosts(files, postsDir));
+  exitOnUnusableTags(posts.map(({ file, data }) => ({ file: `docs/posts/${file}`, tags: data.tags })));
   posts.forEach((post, i) => {
     const prev = posts[i - 1];
     const next = posts[i + 1];

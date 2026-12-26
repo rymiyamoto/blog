@@ -63,6 +63,6 @@ jobs:
         with:
           name: playwright-report
           path: playwright-report/
-          # ビルドで落ちたときはレポートができない
+          # ブラウザの取得など、Playwright が始まる前に落ちるとレポートができない
           if-no-files-found: ignore
           retention-days: 7

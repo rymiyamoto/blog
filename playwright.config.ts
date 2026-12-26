@@ -8,6 +8,10 @@ export default defineConfig({
   globalSetup: "./e2e/global-setup.ts",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
+  // サイト全体が壊れると全件が時間切れまで待つ。e2e.yml の timeout-minutes (15 分) で打ち切られるとレポートが残らないので、
+  // その前に自分で終わる。globalTimeout は webServer のビルドの待ち時間も含む
+  maxFailures: process.env.CI ? 10 : 0,
+  globalTimeout: process.env.CI ? 10 * 60 * 1000 : 0,
   // 大きな写真の多い記事は、負荷が高いと描画が 5 秒 (既定値) 以上止まることがある
   expect: { timeout: 15_000 },
   reporter: [

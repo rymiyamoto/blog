@@ -64,6 +64,10 @@ export default defineConfig({
   },
   lastUpdated: true,
   cleanUrls: true,
+  // VitePress は題名を Markdown として読み、<T> などをタグとみなして落とす
+  transformPageData({ frontmatter }) {
+    return typeof frontmatter.title === 'string' ? { title: frontmatter.title } : undefined
+  },
   vite: {
     resolve: {
       alias: {

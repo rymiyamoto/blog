@@ -2,8 +2,8 @@ import type { Plugin } from 'vite'
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
-import { decodeHtmlEntities } from '../../../scripts/lib/html-entities'
-import { metaContent } from '../../../scripts/lib/meta-content'
+import { decodeHtmlEntities } from '../../../scripts/lib/html-entities.ts'
+import { metaContent } from '../../../scripts/lib/meta-content.ts'
 
 const CACHE_FILE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),

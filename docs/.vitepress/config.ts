@@ -1,8 +1,8 @@
 import { defineConfig } from 'vitepress'
 import path from 'path'
-import { getAllTags } from '../src/utils/tags'
-import { ogpEmbedPlugin } from './plugins/ogpEmbed'
-import { escapeHtml } from '../../scripts/lib/escape'
+import { getAllTags } from '../src/utils/tags.ts'
+import { ogpEmbedPlugin } from './plugins/ogpEmbed.ts'
+import { escapeHtml } from '../../scripts/lib/escape.ts'
 
 const tagItems = getAllTags().map(tag => ({
   // VitePress はサイドバーの文字を v-html で出す
@@ -71,7 +71,7 @@ export default defineConfig({
   vite: {
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '../src'),
+        '@': path.resolve(import.meta.dirname, '../src'),
       },
     },
     plugins: [ogpEmbedPlugin()],

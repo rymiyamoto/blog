@@ -1,3 +1,6 @@
+# これより古い mise は package.json の packageManager を読めない (2026.2.8 未満) か、読めても pnpm 12 を入れられない
+min_version = "2026.4.27"
+
 [tools]
 node = "26.12.1"
 

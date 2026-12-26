@@ -87,7 +87,7 @@ export function ogpEmbedPlugin(): Plugin {
 
       const processed = await Promise.all(
         segments.map(async (seg) => {
-          if (seg.isCode ?? seg.skip) return seg.text
+          if (seg.skip) return seg.text
 
           const matches = [...seg.text.matchAll(/^(https?:\/\/[^\s<>"'[\]()]+)\s*$/gm)]
           if (matches.length === 0) return seg.text

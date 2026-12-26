@@ -85,13 +85,13 @@ for (const post of posts) {
   });
 }
 
-test.describe("無いページ", () => {
-  test.use({ allowedErrors: [/the server responded with a status of 404/] });
+for (const path of ["/no-such-page", "/posts/no-such-post", "/tags/no-such-tag"]) {
+  test.describe(`無いページ: ${path}`, () => {
+    test.use({ missingPath: path });
 
-  for (const path of ["/no-such-page", "/posts/no-such-post", "/tags/no-such-tag"]) {
-    test(`404 の表示になる: ${path}`, async ({ page }) => {
+    test("404 の表示になる", async ({ page }) => {
       await open(page, path, 404);
       await expect(page.getByRole("heading", { name: "PAGE NOT FOUND" })).toBeVisible();
     });
-  }
-});
+  });
+}

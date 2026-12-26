@@ -1,7 +1,7 @@
 import { test as base, expect, type Page, type Request } from "@playwright/test";
 
 type Fixtures = {
-  allowedErrors: RegExp[];
+  missingPath: string | undefined;
   isolated: void;
   noErrors: void;
 };
@@ -18,7 +18,7 @@ const isOnlyInLinkCards = (request: Request) =>
     .catch(() => false);
 
 export const test = base.extend<Fixtures>({
-  allowedErrors: [[], { option: true }],
+  missingPath: [undefined, { option: true }],
 
   // 外のサイトの都合で落ちないよう、外部への通信とリンクカードの画像は空の応答に差し替える。
   // リンクカードの画像は、リンク先の og:image が相対パスだとこのサイトへの通信になる。
@@ -47,7 +47,7 @@ export const test = base.extend<Fixtures>({
   ],
 
   noErrors: [
-    async ({ page, allowedErrors }, use) => {
+    async ({ page, baseURL, missingPath }, use) => {
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(`${error.stack ?? error}`));
       page.on("console", (message) => {
@@ -56,8 +56,13 @@ export const test = base.extend<Fixtures>({
         }
       });
       await use();
-      const unexpected = errors.filter((error) => !allowedErrors.some((allowed) => allowed.test(error)));
-      expect(unexpected, "ページとコンソールのエラー").toEqual([]);
+      const allowed =
+        missingPath &&
+        `Failed to load resource: the server responded with a status of 404 (Not Found) (${new URL(missingPath, baseURL)})`;
+      expect(
+        errors.filter((error) => error !== allowed),
+        "ページとコンソールのエラー",
+      ).toEqual([]);
     },
     { auto: true },
   ],

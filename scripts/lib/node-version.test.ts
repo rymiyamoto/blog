@@ -151,6 +151,36 @@ describe("checkNodeVersion", () => {
       miseToml: `${PLAIN}[tools."core:node"]\nversion = "26.13.1"\n`,
       message: alias,
     },
+    {
+      name: "字下げした nodejs を併記",
+      miseToml: tools('node = "26.12.1"\n  nodejs = "26.13.1"'),
+      message: alias,
+    },
+    {
+      name: "[tools.nodejs] の後ろにほかの表",
+      miseToml: `${PLAIN}[tools.nodejs]\nversion = "26.13.1"\n[settings]\n`,
+      message: alias,
+    },
+    {
+      name: '[tools."core:nodejs"] を併記',
+      miseToml: `${PLAIN}[tools."core:nodejs"]\nversion = "26.13.1"\n`,
+      message: alias,
+    },
+    {
+      name: "[tools.'core:node'] を併記",
+      miseToml: `${PLAIN}[tools.'core:node']\nversion = "26.13.1"\n`,
+      message: alias,
+    },
+    {
+      name: "字下げした [tools.nodejs] を併記",
+      miseToml: `${PLAIN}  [tools.nodejs]\n  version = "26.13.1"\n`,
+      message: alias,
+    },
+    {
+      name: "見出しの中に空白のある [ tools . nodejs ] を併記",
+      miseToml: `${PLAIN}[ tools . nodejs ]\nversion = "26.13.1"\n`,
+      message: alias,
+    },
     { name: "nodejs だけ", miseToml: tools('nodejs = "26.12.1"'), message: alias },
     {
       name: "ほかの表の nodejs は見ない",
@@ -162,6 +192,11 @@ describe("checkNodeVersion", () => {
       miseToml: tools(
         '# nodejs = "1"\nnodejs-x = "1"\n"npm:nodejs" = "1"\n"core:node-x" = "1"\nnode = "26.12.1"',
       ),
+      message: same,
+    },
+    {
+      name: "別名で始まる別の表は見ない",
+      miseToml: `${PLAIN}[tools.nodejs-x]\nversion = "1"\n`,
       message: same,
     },
     {

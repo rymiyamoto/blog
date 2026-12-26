@@ -3,6 +3,7 @@ import path from 'path';
 import matter from 'gray-matter';
 import { getDocsPath } from '@/utils/paths';
 import { escapeHtml } from '../../../scripts/lib/escape';
+import { replaceTagLinks } from '../../../scripts/lib/tag-links';
 
 type FrontMatter = {
   title: string;
@@ -60,24 +61,9 @@ function buildFrontMatter(post: Post, prev: Post | undefined, next: Post | undef
   return fm;
 }
 
-function buildTagLinks(tags: string[]): string {
-  if (!tags || !Array.isArray(tags)) return '';
-  return tags
-    .map(tag => `[${tag}](/tags/${encodeURIComponent(tag)})`)
-    .join('&ensp;');
-}
-
 function updatePostFile(post: Post, fm: FrontMatter, dir: string) {
-  let content = post.content.replace(
-    /\n?\[(?:[^\]]+\]\(\/tags\/[^\)]+\)&ensp;)*[^\]]+\]\(\/tags\/[^\)]+\)\n?$/g,
-    ''
-  ).trim();
-
-  const tagLinks = buildTagLinks(fm.tags);
-  if (tagLinks) {
-    content += `\n\n${tagLinks}\n`;
-  }
-
+  const tags = Array.isArray(fm.tags) ? fm.tags.map(String) : [];
+  const content = replaceTagLinks(post.content, tags);
   const newContent = matter.stringify(content, fm);
   fs.writeFileSync(path.join(dir, post.file), newContent, 'utf-8');
   console.log(`Updated: ${post.file}`);

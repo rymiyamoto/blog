@@ -2,6 +2,7 @@ import type { Plugin } from 'vite'
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
+import { bareUrls, replaceBareUrls } from '../../../scripts/lib/bare-urls.ts'
 import { decodeHtmlEntities } from '../../../scripts/lib/html-entities.ts'
 import { metaContent } from '../../../scripts/lib/meta-content.ts'
 
@@ -90,12 +91,8 @@ export function ogpEmbedPlugin(): Plugin {
         segments.map(async (seg) => {
           if (seg.skip) return seg.text
 
-          const matches = [...seg.text.matchAll(/^(https?:\/\/[^\s<>"'[\]()]+)\s*$/gm)]
-          if (matches.length === 0) return seg.text
-
-          let result = seg.text
-          for (const m of matches) {
-            const url = m[1]
+          const cards = new Map<string, string>()
+          for (const url of bareUrls(seg.text)) {
             if (!cache[url]) {
               const ogp = await fetchOgp(url)
               if (ogp) { cache[url] = ogp; cacheUpdated = true }
@@ -103,11 +100,10 @@ export function ogpEmbedPlugin(): Plugin {
             const ogp = cache[url]
             if (!ogp) continue
 
-            const tag = `<LinkCard url="${escapeAttr(url)}" title="${escapeOgpValue(ogp.title)}" description="${escapeOgpValue(ogp.description)}" image="${escapeOgpValue(ogp.image)}" />`
-            result = result.replace(m[0], () => tag + '\n')
+            cards.set(url, `<LinkCard url="${escapeAttr(url)}" title="${escapeOgpValue(ogp.title)}" description="${escapeOgpValue(ogp.description)}" image="${escapeOgpValue(ogp.image)}" />`)
             changed = true
           }
-          return result
+          return replaceBareUrls(seg.text, cards)
         })
       )
 

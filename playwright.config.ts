@@ -1,0 +1,31 @@
+import { defineConfig, devices } from "@playwright/test";
+
+// vitepress の dev (5173) や preview (4173) を立てたままでも走らせられるよう、別のポートにする
+const port = 5182;
+
+export default defineConfig({
+  testDir: "e2e",
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  reporter: [
+    ["list"],
+    ["html", { open: "never" }],
+    ...(process.env.CI ? [["github"] as const] : []),
+  ],
+  use: {
+    baseURL: `http://localhost:${port}`,
+    trace: "retain-on-failure",
+  },
+  projects: [
+    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
+    { name: "mobile", use: { ...devices["Galaxy S8"] } },
+  ],
+  webServer: {
+    command: `pnpm build && pnpm exec vitepress preview docs --port ${port}`,
+    url: `http://localhost:${port}`,
+    reuseExistingServer: false,
+    stdout: "pipe",
+    // ビルドはリンクカードの OGP を 1 件あたり最大 8 秒待つので、相手がまとめて落ちていても終わる長さにする
+    timeout: 5 * 60 * 1000,
+  },
+});

@@ -9,9 +9,11 @@
     "gen": "pnpm gen:link && pnpm gen:page",
     "dev": "pnpm gen && vitepress dev docs",
     "build": "pnpm gen && vitepress build docs",
-    "test": "node --test scripts/lib/run-tests.test.ts && node scripts/run-tests.ts \"scripts/lib/*.test.ts\""
+    "test": "node --test scripts/lib/run-tests.test.ts && node scripts/run-tests.ts \"scripts/lib/*.test.ts\"",
+    "e2e": "playwright install --only-shell chromium && playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "@types/node": "26.6.5",
     "tsconfig-paths": "4.2.0",
     "tsx": "4.23.15",

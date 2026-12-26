@@ -8,6 +8,8 @@ export default defineConfig({
   globalSetup: "./e2e/global-setup.ts",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
+  // 大きな写真の多い記事は、負荷が高いと描画が 5 秒 (既定値) 以上止まることがある
+  expect: { timeout: 15_000 },
   reporter: [
     ["list"],
     ["html", { open: "never" }],

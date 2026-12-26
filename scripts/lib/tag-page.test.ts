@@ -75,6 +75,7 @@ describe("findStaleTagPages", () => {
     { name: "空のファイル", files: [edited("")], tags: [], stale: [] },
     { name: "手書きのページ", files: [edited("# old の記事一覧\n")], tags: [], stale: [] },
     { name: "別のタグの中身", files: [page("other", "old.md")], tags: [], stale: [] },
+    { name: "長さが同じ別のタグの中身", files: [page("new", "old.md")], tags: [], stale: [] },
     { name: "前に書き足し", files: [edited(`\n${old}`)], tags: [], stale: [] },
     { name: "後ろに書き足し", files: [edited(`${old}\n補足\n`)], tags: [], stale: [] },
     {

@@ -10,7 +10,7 @@
     "dev": "pnpm gen && vitepress dev docs",
     "build": "pnpm gen && vitepress build docs",
     "test": "node --test scripts/lib/run-tests.test.ts && node scripts/run-tests.ts \"scripts/lib/*.test.ts\"",
-    "e2e": "playwright install --only-shell chromium && playwright test"
+    "e2e": "PLAYWRIGHT_SKIP_BROWSER_GC=1 playwright install --only-shell chromium && playwright test"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",

@@ -4,7 +4,7 @@ import matter from "gray-matter";
 
 const docsDir = resolve(import.meta.dirname, "../docs");
 
-export type SitePage = { path: string; title: string; tags: string[] };
+export type SitePage = { path: string; title: string; tags: string[]; markdown: string };
 
 const urlPath = (file: string) =>
   `/${file
@@ -20,7 +20,12 @@ function loadPage(file: string): SitePage {
     throw new Error(`${file} に title も # の見出しも無い`);
   }
   // YAML では 2026 のような題名やタグが数になる
-  return { path: urlPath(file), title: String(title), tags: (data.tags ?? []).map(String) };
+  return {
+    path: urlPath(file),
+    title: String(title),
+    tags: (data.tags ?? []).map(String),
+    markdown: content,
+  };
 }
 
 export const pages = globSync("**/*.md", { cwd: docsDir }).sort().map(loadPage);

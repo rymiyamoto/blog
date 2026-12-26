@@ -55,31 +55,56 @@ for (const tag of tags) {
   });
 }
 
-for (const { name, label, order } of [
-  { name: "次", label: "Next page", order: posts.toReversed() },
-  { name: "前", label: "Previous page", order: posts },
-]) {
-  test(`${name}の記事へのリンクで端から端までたどれる`, async ({ page }) => {
-    const [start, ...rest] = order;
-    await open(page, start.path);
-    for (const post of rest) {
-      // 題名は本文より先に変わる。リンクの文字が次の記事のものになるのを待たないと、前の記事のリンクを押しうる
-      await page.getByRole("link", { name: `${label} ${post.title}` }).click();
-      await expectOpened(page, post);
-    }
-    await expect(page.getByRole("link", { name: label })).toHaveCount(0);
+const nextLink = (page: Page) => page.getByRole("link", { name: "Next page" });
+const previousLink = (page: Page) => page.getByRole("link", { name: "Previous page" });
+
+for (const [index, newer] of posts.slice(0, -1).entries()) {
+  const older = posts[index + 1];
+  test(`前後の記事へのリンクで行き来できる: ${older.path} と ${newer.path}`, async ({ page }) => {
+    await open(page, older.path);
+    await nextLink(page).click();
+    await expectOpened(page, newer);
+
+    await open(page, newer.path);
+    await previousLink(page).click();
+    await expectOpened(page, older);
   });
+}
+
+test("一番古い記事に前の、一番新しい記事に次の記事へのリンクが無い", async ({ page }) => {
+  await open(page, posts.at(-1)!.path);
+  await expect(previousLink(page)).toHaveCount(0);
+  await open(page, posts[0].path);
+  await expect(nextLink(page)).toHaveCount(0);
+});
+
+// 検索の結果は 16 件で打ち切られるので、ほかの記事に無い語で探す
+async function searchWord(page: Page, post: SitePage): Promise<string> {
+  // 検索の索引に入るのは最初の見出しから後ろだけ
+  const texts = await firstHeading(page)
+    .locator("xpath=self::* | following-sibling::*")
+    .allInnerTexts();
+  const words = texts
+    // 索引は空白と約物で語に区切る。< と > は索引では &lt; と &gt; になっている
+    .flatMap((text) => text.split(/[\s\p{P}<>]+/u))
+    // リンクカードの中身は索引に入らない。Markdown に無い語を除けば外れる
+    .filter((word) => word !== "" && post.markdown.includes(word))
+    .sort((a, b) => b.length - a.length);
+  const others = posts.filter((other) => other !== post);
+  const word =
+    words.find((word) => others.every((other) => !other.markdown.includes(word))) ?? words[0];
+  expect(word, "検索に使える語").toBeDefined();
+  return word;
 }
 
 for (const post of posts) {
   test(`検索で記事が見つかる: ${post.path}`, async ({ page }) => {
-    // 検索の索引に入るのは title ではなく本文の見出しなので、見出しで探す
     await open(page, post.path);
-    const heading = (await firstHeading(page).innerText()).replaceAll("\u200b", "").trim();
+    const word = await searchWord(page, post);
 
     await open(page, "/");
     await page.getByRole("button", { name: "Search" }).click();
-    await page.getByRole("searchbox").fill(heading);
+    await page.getByRole("searchbox").fill(word);
     await page.locator(`#localsearch-list a[href^="${post.path}#"]`).first().click();
     await expectOpened(page, post);
   });

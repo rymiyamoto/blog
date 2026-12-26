@@ -43,8 +43,8 @@ function readMiseNodeVersion(miseToml: string): { version: string } | string {
   return { version };
 }
 
-// setup-node は mise.toml の node を読めないと警告だけでランナー付属の Node.js のまま進み、範囲や latest なら
-// 幅のある版を入れるので、書いてある版と動いている版が同じかを確かめる。
+// setup-node は node が配列や version の無いテーブルなどだと警告だけでランナー付属の Node.js のまま進み、
+// 範囲や latest なら幅のある版を入れるので、書いてある版と動いている版が同じかを確かめる。
 export function checkNodeVersion(miseToml: string, running: string): CheckResult {
   const mise = readMiseNodeVersion(miseToml);
   if (typeof mise === "string") {

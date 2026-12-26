@@ -25,9 +25,9 @@ const RULES: Rule[] = [
 export type TaggedPost = { file: string; tags: unknown };
 
 function unusableReason(tag: unknown): string | undefined {
-  // YAML では、引用符の無い 2026-01-01 は日付、値の無い項目は null になる
+  // YAML では、引用符の無い 2026-01-01 は日付、値の無い項目は null、コロンと空白を含む項目はオブジェクトになる
   if (typeof tag === "object") {
-    return "文字列として読めません (例: 2026-01-01 → '2026-01-01')";
+    return "文字列として読めません。引用符で囲んでください (例: 2026-01-01 → '2026-01-01'、Vue: 入門 → 'Vue: 入門')";
   }
   const text = String(tag);
   // gen:page はタグごとの記事を普通のオブジェクトにまとめるので、もとからある名前とぶつかる
@@ -49,7 +49,11 @@ export function unusableTagProblems(posts: TaggedPost[]): string[] {
     }
     return tags.flatMap((tag) => {
       const reason = unusableReason(tag);
-      return reason === undefined ? [] : [`${file} のタグ「${tag}」は使えません: ${reason}`];
+      if (reason === undefined) {
+        return [];
+      }
+      const shown = typeof tag === "object" ? JSON.stringify(tag) : tag;
+      return [`${file} のタグ「${shown}」は使えません: ${reason}`];
     });
   });
 }

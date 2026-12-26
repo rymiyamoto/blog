@@ -35,7 +35,7 @@ describe("unusableTagProblems", () => {
     { name: "オブジェクトにもとからある名前", tags: ["constructor", "__proto__"], reason: "JavaScript の" },
     { name: "似た別の名前", tags: ["Constructor", "prototype"] },
 
-    { name: "文字列として読めない値", tags: [null, new Date(0), ["a"], { a: "b" }], reason: "文字列として" },
+    { name: "文字列として読めない値", tags: [null], reason: "文字列として" },
   ];
   for (const { name, tags, reason } of tagCases) {
     it(name, () => {
@@ -54,6 +54,8 @@ describe("unusableTagProblems", () => {
 
   const slash = "は使えません: / は使えません (例: CI/CD → CI-CD)";
   const notArray = "の tags が配列ではありません (例: tags: [web開発, 雑記])";
+  const notText =
+    "は使えません: 文字列として読めません。引用符で囲んでください (例: 2026-01-01 → '2026-01-01'、Vue: 入門 → 'Vue: 入門')";
   const postCases: { name: string; posts: TaggedPost[]; problems: string[] }[] = [
     { name: "記事なし", posts: [], problems: [] },
     {
@@ -75,6 +77,16 @@ describe("unusableTagProblems", () => {
       ],
       problems: [`a.md ${notArray}`, `b.md のタグ「a/b」${slash}`, `c.md ${notArray}`],
     },
+    ...[
+      { tag: { Vue: "入門" }, shown: '{"Vue":"入門"}' },
+      { tag: { Vue: null }, shown: '{"Vue":null}' },
+      { tag: [{ a: "b" }], shown: '[{"a":"b"}]' },
+      { tag: new Date(0), shown: '"1970-01-01T00:00:00.000Z"' },
+    ].map(({ tag, shown }) => ({
+      name: `文字列として読めない値の中身を出す: ${shown}`,
+      posts: [{ file: "a.md", tags: [tag] }],
+      problems: [`a.md のタグ「${shown}」${notText}`],
+    })),
     {
       name: "使えないものをすべて挙げる",
       posts: [

@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { decodeHtmlEntities } from '../../../scripts/lib/html-entities'
+import { metaContent } from '../../../scripts/lib/meta-content'
 
 const CACHE_FILE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -33,16 +34,10 @@ async function fetchOgp(url: string): Promise<OgpData | null> {
     if (!res.ok) return null
     const html = await res.text()
 
-    const getMeta = (prop: string) => {
-      const a = html.match(new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]+content=["']([^"']*?)["']`, 'i'))
-      const b = html.match(new RegExp(`<meta[^>]+content=["']([^"']*?)["'][^>]+(?:property|name)=["']${prop}["']`, 'i'))
-      return (a ?? b)?.[1]?.trim() ?? ''
-    }
-
     return {
-      title: getMeta('og:title') || html.match(/<title[^>]*>([^<]+)/i)?.[1]?.trim() || '',
-      description: getMeta('og:description') || getMeta('description'),
-      image: getMeta('og:image'),
+      title: metaContent(html, 'og:title') || html.match(/<title[^>]*>([^<]+)/i)?.[1]?.trim() || '',
+      description: metaContent(html, 'og:description') || metaContent(html, 'description'),
+      image: metaContent(html, 'og:image'),
     }
   } catch {
     return null

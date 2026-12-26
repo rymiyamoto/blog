@@ -14,7 +14,8 @@ const isOnlyInLinkCards = (request: Request) =>
       const images = [...document.images].filter((img) => img.src === url);
       return images.length > 0 && images.every((img) => img.closest(".link-card"));
     }, request.url())
-    // 応答を待つ間にページを移ると評価できない。そのときは通信も取り消されている
+    // 評価の途中で文書ごと切り替わる (goto など) と失敗する。そのときは元の文書の通信も取り消されている。
+    // サイト内のリンクのクリックでは文書が残るので、ここには来ない
     .catch(() => false);
 
 export const test = base.extend<Fixtures>({

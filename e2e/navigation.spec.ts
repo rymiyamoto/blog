@@ -78,14 +78,15 @@ test("一番古い記事に前の、一番新しい記事に次の記事への�
   await expect(nextLink(page)).toHaveCount(0);
 });
 
-// 検索の結果は 16 件で打ち切られるので、ほかの記事に無い語で探す
+// 検索の結果は 16 件で打ち切られるので、ほかの記事に無い語があればそれで探す
 async function searchWord(page: Page, post: SitePage): Promise<string> {
   // 検索の索引に入るのは最初の見出しから後ろだけ
   const texts = await firstHeading(page)
     .locator("xpath=self::* | following-sibling::*")
     .allInnerTexts();
   const words = texts
-    // 索引は空白と約物で語に区切る。< と > は索引では &lt; と &gt; になっている
+    // 検索は空白と約物で区切ったあと、漢字・かなの並びをさらに単語に分け、どれかに当たれば結果に出す。
+    // ここでは長い語を選びたいので、単語までは分けない。< と > は索引では &lt; と &gt; になっている
     .flatMap((text) => text.split(/[\s\p{P}<>]+/u))
     // リンクカードの中身は索引に入らない。Markdown に無い語を除けば外れる
     .filter((word) => word !== "" && post.markdown.includes(word))

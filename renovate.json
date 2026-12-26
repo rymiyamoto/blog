@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "rymiyamoto/pandam-slide に揃えた設定。npm パッケージ・pnpm (package.json の packageManager)・Node.js (mise.toml。CI もここから読む) を Renovate が更新し、GitHub Actions (uses: と actions.lock) は Dependabot が更新する (.github/dependabot.yml)。PR の上で走る検査は Renovate の設定 (.github/workflows/renovate-checks.yml) だけでビルドは確かめないので automerge はしない。脆弱性の更新も pnpm-workspace.yaml の minimumReleaseAge (2 日) と同じだけ待つ。待たないと pnpm が新しすぎる版を拒んで lockfile を作れない。",
+  "description": "rymiyamoto/pandam-slide に揃えた設定。npm パッケージ・pnpm (package.json の packageManager)・Node.js (mise.toml。CI もここから読む) を Renovate が更新し、GitHub Actions (uses: と actions.lock) は Dependabot が更新する (.github/dependabot.yml)。PR では設定と版の検査 (.github/workflows/) と Cloudflare Pages のビルドが走るが、表示は確かめず、Pages は mise.toml を読まないので更新後の Node.js でのビルドも確かめられない。そのため automerge はしない。脆弱性の更新も pnpm-workspace.yaml の minimumReleaseAge (2 日) と同じだけ待つ。待たないと pnpm が新しすぎる版を拒んで lockfile を作れない。",
   "extends": ["config:recommended", ":semanticCommits", ":semanticCommitTypeAll(chore)"],
   "timezone": "Asia/Tokyo",
   "schedule": ["* 0-12 * * 1"],

@@ -3,34 +3,12 @@ import path from 'path'
 import matter from 'gray-matter'
 import { getDocsPath } from '@/utils/paths';
 import { DUMMY_THUMBNAIL, MAX_DESCRIPTION_LENGTH, MAX_LATEST_POSTS } from '@/constants/post'
-import { findStaleTagPages, renderTagPage } from '../../../scripts/lib/tag-page'
+import { excerpt } from '../../../scripts/lib/excerpt'
+import { findStaleTagPages, renderPostCardList, renderTagPage } from '../../../scripts/lib/tag-page'
 
 function formatDate(dateStr: string): string {
   const date = new Date(dateStr)
   return isNaN(date.getTime()) ? '' : date.toISOString().split('T')[0] // 'YYYY-MM-DD'
-}
-
-function stripMarkdown(text: string): string {
-  return text
-    .replace(/<!--[\s\S]*?-->/g, '')               // コメント
-    .replace(/!\[.*?\]\(.*?\)/g, '')               // 画像
-    .replace(/\[([^\]]+)\]\((.*?)\)/g, '$1')       // リンク
-    .replace(/[*_`>#-]/g, '')                      // Markdown記号
-    .replace(/<[^>]*>?/gm, '')                     // あらゆるHTMLタグ
-    .replace(/\n+/g, ' ')                          // 改行
-    .trim()
-}
-
-function escapeHtml(str: string): string {
-  return str.replace(/[&<>"']/g, (char) =>
-  ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;',
-  }[char]!)
-  )
 }
 
 function getPosts() {
@@ -41,16 +19,12 @@ function getPosts() {
     const raw = fs.readFileSync(fullPath, 'utf-8')
     const { data, content } = matter(raw)
 
-    const excerptRaw = content.split('\n').join(' ')
-    const cleaned = stripMarkdown(excerptRaw)
-    const excerpt = escapeHtml(cleaned.slice(0, MAX_DESCRIPTION_LENGTH))
-
     return {
       title: data.title || 'タイトルなし',
       date: formatDate(data.date || ''),
       tags: data.tags || [],
       thumbnail: data.thumbnail || DUMMY_THUMBNAIL,
-      excerpt,
+      excerpt: excerpt(content, MAX_DESCRIPTION_LENGTH),
       path: `/posts/${file.replace(/\.md$/, '')}`
     }
   }).reverse()
@@ -103,7 +77,6 @@ function generateTagPages() {
 function generateLatestSection() {
   const indexFile = getDocsPath('index.md')
   const latestPosts = getPosts().slice(0, MAX_LATEST_POSTS)
-  const postsJson = JSON.stringify(latestPosts, null, 2)
   const html = `---
 prev: false
 next: false
@@ -115,8 +88,7 @@ next: false
 
 ## 最新記事
 
-<PostCardList :posts='${postsJson.replace(/'/g, "&#39;")}' />
-`
+${renderPostCardList(latestPosts)}`
   fs.writeFileSync(indexFile, html)
   console.log(`Generated latest section in: ${indexFile}`)
   console.log(`Generated latest section with ${latestPosts.length} posts.`)

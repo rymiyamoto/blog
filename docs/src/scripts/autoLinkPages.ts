@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import matter from 'gray-matter';
 import { getDocsPath } from '@/utils/paths';
+import { escapeHtml } from '../../../scripts/lib/escape';
 
 type FrontMatter = {
   title: string;
@@ -42,15 +43,20 @@ function sortPostsByDate(posts: Post[]): Post[] {
   return posts.sort((a, b) => a.data.date.localeCompare(b.data.date));
 }
 
+// VitePress は前後の記事のリンクの文字を v-html で出す
+function buildPageLink(post: Post) {
+  const { title } = post.data;
+  return {
+    text: typeof title === 'string' ? escapeHtml(title) : title,
+    link: `/posts/${post.file.replace(/\.md$/, '')}`,
+  };
+}
+
 function buildFrontMatter(post: Post, prev: Post | undefined, next: Post | undefined): FrontMatter {
   const fm = { ...post.data };
   fm.date = post.data.date; // 必ずYYYY-MM-DD
-  fm.prev = prev
-    ? { text: prev.data.title, link: `/posts/${prev.file.replace(/\.md$/, '')}` }
-    : false;
-  fm.next = next
-    ? { text: next.data.title, link: `/posts/${next.file.replace(/\.md$/, '')}` }
-    : false;
+  fm.prev = prev ? buildPageLink(prev) : false;
+  fm.next = next ? buildPageLink(next) : false;
   return fm;
 }
 

@@ -2,9 +2,11 @@ import { defineConfig } from 'vitepress'
 import path from 'path'
 import { getAllTags } from '../src/utils/tags'
 import { ogpEmbedPlugin } from './plugins/ogpEmbed'
+import { escapeHtml } from '../../scripts/lib/escape'
 
 const tagItems = getAllTags().map(tag => ({
-  text: tag,
+  // VitePress はサイドバーの文字を v-html で出す
+  text: escapeHtml(String(tag)),
   link: `/tags/${tag}`
 }))
 

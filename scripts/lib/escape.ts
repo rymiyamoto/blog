@@ -1,0 +1,14 @@
+const ENTITIES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;" };
+
+/**
+ * HTML の本文か、単引用符で囲む属性に入れる文字列にする。
+ * 属性に入れる JSON を読める形で残すため二重引用符は置き換えないので、二重引用符で囲む属性には使えない。
+ */
+export function escapeHtml(text: string): string {
+  return text.replace(/[&<>']/g, (char) => ENTITIES[char]);
+}
+
+/** 見出しやリンクの文字など、Markdown の行の途中に入れる文字列にする。 */
+export function escapeMarkdown(text: string): string {
+  return text.replace(/[\\`*_[\]<>&~]/g, "\\$&");
+}

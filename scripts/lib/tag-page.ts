@@ -1,20 +1,26 @@
-// 記事の一覧の JSON が始まる直前まで。作ったページかどうかの判定にも使う。
-function tagPageHead(tag: string): string {
+import { escapeHtml, escapeMarkdown } from "./escape.ts";
+
+const LIST_HEAD = "<PostCardList :posts='";
+const LIST_TAIL = "' />\n";
+
+export function renderPostCardList(posts: unknown[]): string {
+  return `${LIST_HEAD}${escapeHtml(JSON.stringify(posts, null, 2))}${LIST_TAIL}`;
+}
+
+function tagPageIntro(tag: string): string {
   return `---
-title: "${tag} の記事一覧"
+title: ${JSON.stringify(`${tag} の記事一覧`)}
 prev: false
 next: false
 ---
 
-# ${tag} の記事一覧
+# ${escapeMarkdown(tag)} の記事一覧
 
-<PostCardList :posts='`;
+`;
 }
 
-const TAIL = "' />\n";
-
 export function renderTagPage(tag: string, posts: unknown[]): string {
-  return `${tagPageHead(tag)}${JSON.stringify(posts, null, 2).replace(/'/g, "&#39;")}${TAIL}`;
+  return `${tagPageIntro(tag)}${renderPostCardList(posts)}`;
 }
 
 export type TagPageFile = { name: string; content: string };
@@ -27,14 +33,14 @@ const normalize = (text: string) => text.normalize("NFC");
 const fold = (text: string) => normalize(text).toLowerCase();
 
 function isGenerated(tag: string, content: string): boolean {
-  const head = fold(tagPageHead(tag));
+  const head = fold(`${tagPageIntro(tag)}${LIST_HEAD}`);
   const text = fold(content);
   if (!text.startsWith(head)) {
     return false;
   }
-  // JSON の中の単引用符は置き換えてあるので、最初に出てくるものが TAIL の始まりになる
+  // JSON の中の単引用符は置き換えてあるので、最初に出てくるものが LIST_TAIL の始まりになる
   const rest = text.slice(head.length);
-  return rest.slice(rest.indexOf("'")) === TAIL;
+  return rest.slice(rest.indexOf("'")) === LIST_TAIL;
 }
 
 /** 今のタグに無いタグのページのファイル名を返す。renderTagPage が作った形でないファイルは含めない。 */

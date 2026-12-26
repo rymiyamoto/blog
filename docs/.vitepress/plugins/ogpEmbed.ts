@@ -35,7 +35,7 @@ async function fetchOgp(url: string): Promise<OgpData | null> {
     const html = await res.text()
 
     return {
-      title: metaContent(html, 'og:title') || html.match(/<title[^>]*>([^<]+)/i)?.[1]?.trim() || '',
+      title: metaContent(html, 'og:title') || html.match(/<title[^<>]*>([^<]+)/i)?.[1]?.trim() || '',
       description: metaContent(html, 'og:description') || metaContent(html, 'description'),
       image: metaContent(html, 'og:image'),
     }

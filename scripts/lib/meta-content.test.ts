@@ -17,9 +17,15 @@ describe("metaContent", () => {
     { name: "大文字", html: `<META PROPERTY="OG:Title" CONTENT="題名">`, content: "題名" },
     { name: "実体参照は戻さない", html: `<meta property="og:title" content="A &amp; B">`, content: "A &amp; B" },
 
+    { name: "引用符なし", html: `<meta property=og:title content=題名>`, content: "題名" },
+    { name: "= の前後の空白", html: `<meta property = "og:title" content = "題名">`, content: "題名" },
+    { name: "値の後ろの余った引用符", html: `<meta property="og:title" content="15" MacBook">`, content: "15" },
+
     { name: "値が空", html: `<meta property="og:title" content=""><meta name="x" content="y">`, content: "" },
     { name: "meta タグなし", html: "<title>題名</title>", content: "" },
     { name: "名前の一部だけ同じ", html: `<meta property="og:title:alt" content="別">`, content: "" },
+    { name: "閉じない引用符", html: `<meta property="og:title" content="題名>`, content: "" },
+    { name: "閉じないタグ", html: `<meta property="og:title" content="題名"`, content: "" },
     { name: "content なし", html: `<meta property="og:title"><meta name="x" content="y">`, content: "" },
     {
       name: "隣のタグの値を読まない",
@@ -35,6 +41,32 @@ describe("metaContent", () => {
   for (const { name, html, content } of cases) {
     it(name, () => {
       assert.equal(metaContent(html, "og:title"), content);
+    });
+  }
+
+  const brokenQuote = `<meta name="description" content="15" MacBook">
+<meta property="og:title" content="T">
+<meta property="og:image" content="https://e.com/a.png">
+<meta property="og:url" content="https://e.com/">
+<body><div class="[&>svg]:w-4">`;
+  const brokenQuoteCases: { key: string; content: string }[] = [
+    { key: "description", content: "15" },
+    { key: "og:title", content: "T" },
+    { key: "og:image", content: "https://e.com/a.png" },
+    { key: "og:url", content: "https://e.com/" },
+  ];
+  for (const { key, content } of brokenQuoteCases) {
+    it(`引用符が崩れた meta のあるページの ${key}`, () => {
+      assert.equal(metaContent(brokenQuote, key), content);
+    });
+  }
+
+  for (const part of ["<meta ", '<meta content="', "<meta a='"]) {
+    it(`閉じないまま 4 万回並ぶ ${part} を 1 秒かけずに読む`, () => {
+      const html = part.repeat(40_000);
+      const start = performance.now();
+      assert.equal(metaContent(html, "og:title"), "");
+      assert.ok(performance.now() - start < 1000);
     });
   }
 });

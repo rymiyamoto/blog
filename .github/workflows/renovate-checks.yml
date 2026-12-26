@@ -42,6 +42,8 @@ jobs:
         with:
           node-version-file: mise.toml
           package-manager-cache: false
+      - name: Check Node.js version
+        run: node scripts/check-renovate.ts node-version
       # 手順を package.json と二重に持たないよう、pnpm を入れずに package.json の test を node --run で走らせる。
       # 失敗を見逃すように壊れても気づけるよう、test は run-tests.ts 自身のテストを先に node --test だけで走らせる
       - run: node --run test
@@ -58,4 +60,6 @@ jobs:
         with:
           node-version-file: mise.toml
           package-manager-cache: false
+      - name: Check Node.js version
+        run: node scripts/check-renovate.ts node-version
       - run: node scripts/check-renovate.ts release-age

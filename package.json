@@ -15,7 +15,7 @@
     "@types/node": "26.6.5",
     "tsconfig-paths": "4.2.0",
     "tsx": "4.23.15",
-    "vitepress": "1.6.4",
+    "vitepress": "2.0.0-alpha.21",
     "vue": "3.5.44"
   },
   "dependencies": {

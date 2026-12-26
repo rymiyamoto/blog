@@ -92,6 +92,8 @@ const hostname = computed(() => {
 .link-card-thumbnail img {
   width: 100%;
   height: 100%;
+  /* 既定テーマの .vp-doc img の上下 16px の余白を消す */
+  margin: 0;
   object-fit: cover;
   border-radius: 4px;
 }

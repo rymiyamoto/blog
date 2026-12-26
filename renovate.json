@@ -55,13 +55,6 @@
       "matchPackageNames": ["@types/node"],
       "matchUpdateTypes": ["major"],
       "dependencyDashboardApproval": true
-    },
-    {
-      "description": "vitepress 1.6.4 の @vitejs/plugin-vue 5 は vite 6 までしか対応していないので、pnpm-workspace.yaml の overrides の vite は 6 系に留める。overrides を消すときに一緒に消す。",
-      "matchManagers": ["npm"],
-      "matchDepTypes": ["pnpm-workspace.overrides"],
-      "matchPackageNames": ["vite"],
-      "allowedVersions": "<7"
     }
   ]
 }

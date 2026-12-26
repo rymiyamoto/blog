@@ -3,8 +3,3 @@ minimumReleaseAge: 2880
 
 allowBuilds:
   esbuild: true
-
-overrides:
-  # vitepress 1.6.4 が求める vite 5 には脆弱性の直った版が無いので、直った 6 系を使わせる。
-  # vite >=6.4.6 を求める vitepress に上げたら消す。
-  vitepress>vite: 6.4.6

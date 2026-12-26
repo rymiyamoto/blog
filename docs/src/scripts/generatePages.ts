@@ -84,6 +84,8 @@ function generateTagPages() {
   const posts = getPosts()
   const tags = groupPostsByTag(posts)
 
+  fs.mkdirSync(tagsDir, { recursive: true })
+
   // 大文字と小文字を区別しないファイルシステムでは、先に書くと古いつづりのファイル名のまま上書きされる
   // 記事が 0 件なら読み取り先の誤りとみなし、すべてのページを消してしまわないようにする
   if (posts.length > 0) {

@@ -1,7 +1,7 @@
 type Rule = { pattern: RegExp; reason: string };
 
 // タグはそのまま docs/tags/ の下のファイル名と、サイドバーのリンク先になる。ここに並べるのは、
-// VitePress 1.6.4 か 2.0.0-alpha.21 で、ビルドに失敗するか、ページやリンクが壊れるもの。
+// VitePress 2.0.0-alpha.21 で、ビルドに失敗するか、ページやリンクが壊れるもの。
 const RULES: Rule[] = [
   { pattern: /^$/, reason: "空のタグです" },
   { pattern: /[\0\t\n\r\u2028\u2029]/, reason: "タブや改行は使えません" },

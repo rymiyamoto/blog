@@ -13,6 +13,7 @@ describe("metaContent", () => {
     { name: "順が逆で反対側の引用符", html: `<meta content="It's" property="og:title">`, content: "It's" },
     { name: "値の中の属性に似た文字", html: `<meta property="og:title" content="a content='b'">`, content: "a content='b'" },
     { name: "値の中の >", html: `<meta content="a > b" property="og:title">`, content: "a > b" },
+    { name: "値の中の meta タグ", html: `<meta name="x" content='<meta property="og:title" content="別">'>`, content: "" },
     { name: "値の中の改行と前後の空白", html: `<meta\n property="og:title"\n content=" a\nb ">`, content: "a\nb" },
     { name: "大文字", html: `<META PROPERTY="OG:Title" CONTENT="題名">`, content: "題名" },
     { name: "実体参照は戻さない", html: `<meta property="og:title" content="A &amp; B">`, content: "A &amp; B" },

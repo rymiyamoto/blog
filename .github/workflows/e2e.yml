@@ -10,6 +10,9 @@ on:
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
       - mise.toml
+      - scripts/check-renovate.ts
+      - scripts/lib/node-version.ts
+      - scripts/lib/release-age.ts
       - .github/workflows/e2e.yml
       - .github/workflows/actions.lock
   push:
@@ -22,6 +25,9 @@ on:
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
       - mise.toml
+      - scripts/check-renovate.ts
+      - scripts/lib/node-version.ts
+      - scripts/lib/release-age.ts
       - .github/workflows/e2e.yml
       - .github/workflows/actions.lock
 

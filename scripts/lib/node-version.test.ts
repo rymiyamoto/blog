@@ -9,6 +9,7 @@ describe("checkNodeVersion", () => {
   const same = /^一致/;
   const differs = /^版が違う/;
   const unreadable = /x\.y\.z として読めない/;
+  const alias = /node の別名/;
   const missing = /node が無い/;
   const cases: { name: string; miseToml: string; running?: string; message: RegExp }[] = [
     { name: "x.y.z", miseToml: PLAIN, message: same },
@@ -87,6 +88,74 @@ describe("checkNodeVersion", () => {
       name: "node が引用符つきのキーと重複",
       miseToml: tools('node = "26.12.1"\n"node" = "24.0.0"'),
       message: /node が複数ある/,
+    },
+    {
+      name: "nodejs を併記",
+      miseToml: tools('node = "26.12.1"\nnodejs = "26.13.1"'),
+      message: alias,
+    },
+    {
+      name: "nodejs を先に併記",
+      miseToml: tools('nodejs = "26.13.1"\nnode = "26.12.1"'),
+      message: alias,
+    },
+    {
+      name: "二重引用符つきの nodejs を併記",
+      miseToml: tools('node = "26.12.1"\n"nodejs" = "26.13.1"'),
+      message: alias,
+    },
+    {
+      name: "単引用符つきの nodejs を併記",
+      miseToml: tools("node = \"26.12.1\"\n'nodejs' = \"26.13.1\""),
+      message: alias,
+    },
+    {
+      name: "core:node を併記",
+      miseToml: tools('node = "26.12.1"\n"core:node" = "26.13.1"'),
+      message: alias,
+    },
+    {
+      name: "単引用符つきの core:node を併記",
+      miseToml: tools("node = \"26.12.1\"\n'core:node' = \"26.13.1\""),
+      message: alias,
+    },
+    {
+      name: "引用符なしの core:node を併記",
+      miseToml: tools('node = "26.12.1"\ncore:node = "26.13.1"'),
+      message: alias,
+    },
+    {
+      name: "core:nodejs を併記",
+      miseToml: tools('node = "26.12.1"\n"core:nodejs" = "26.13.1"'),
+      message: alias,
+    },
+    {
+      name: "ドットつきの nodejs を併記",
+      miseToml: tools('node = "26.12.1"\nnodejs.version = "26.13.1"'),
+      message: alias,
+    },
+    {
+      name: "[tools.nodejs] を併記",
+      miseToml: `${PLAIN}[tools.nodejs]\nversion = "26.13.1"\n`,
+      message: alias,
+    },
+    {
+      name: '[tools."core:node"] を併記',
+      miseToml: `${PLAIN}[tools."core:node"]\nversion = "26.13.1"\n`,
+      message: alias,
+    },
+    { name: "nodejs だけ", miseToml: tools('nodejs = "26.12.1"'), message: alias },
+    {
+      name: "ほかの表の nodejs は見ない",
+      miseToml: `[env]\nnodejs = "1.0.0"\n${PLAIN}[settings]\nnodejs = "2.0.0"\n[settings.nodejs]\n`,
+      message: same,
+    },
+    {
+      name: "別名に似た別のキーは見ない",
+      miseToml: tools(
+        '# nodejs = "1"\nnodejs-x = "1"\n"npm:nodejs" = "1"\n"core:node-x" = "1"\nnode = "26.12.1"',
+      ),
+      message: same,
     },
     {
       name: "[tools] が複数",

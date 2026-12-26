@@ -5,6 +5,10 @@ import type { CheckResult } from "./release-age.ts";
 const headerRegex = /^[ \t]*\[/;
 const toolsHeaderRegex = /^[ \t]*\[[ \t]*tools[ \t]*\][ \t]*(?:#.*)?$/;
 const nodeKeyRegex = /^[ \t]*(?:node|"node"|'node')[ \t]*(?<rest>[.=].*)$/;
+// mise はこれらも node として扱い、node と並べると後に書いた側の版を使う
+const aliasKeyRegex = /^[ \t]*(?<quote>["']?)(?:nodejs|core:node(?:js)?)\k<quote>[ \t]*[.=]/;
+const aliasHeaderRegex =
+  /^[ \t]*\[[ \t]*tools[ \t]*\.[ \t]*(?<quote>["']?)(?:nodejs|core:node(?:js)?)\k<quote>[ \t]*\]/;
 const exactVersionRegex =
   /^=[ \t]*(?<quote>["'])(?<version>\d+\.\d+\.\d+)\k<quote>[ \t]*(?:#.*)?$/;
 
@@ -15,13 +19,16 @@ function readMiseNodeVersion(miseToml: string): { version: string } | string {
   }
   let inTools = false;
   let toolsCount = 0;
+  let hasAlias = false;
   const values: string[] = [];
   for (const line of miseToml.split(/\r?\n/)) {
     if (headerRegex.test(line)) {
       inTools = toolsHeaderRegex.test(line);
       toolsCount += inTools ? 1 : 0;
+      hasAlias ||= aliasHeaderRegex.test(line);
       continue;
     }
+    hasAlias ||= inTools && aliasKeyRegex.test(line);
     const rest = inTools ? nodeKeyRegex.exec(line)?.groups?.rest : undefined;
     if (rest !== undefined) {
       values.push(rest);
@@ -29,6 +36,9 @@ function readMiseNodeVersion(miseToml: string): { version: string } | string {
   }
   if (toolsCount > 1) {
     return "mise.toml に [tools] が複数ある";
+  }
+  if (hasAlias) {
+    return "mise.toml の [tools] に node の別名 (nodejs・core:node) がある。node だけにする";
   }
   if (values.length === 0) {
     return "mise.toml の [tools] に node が無い";

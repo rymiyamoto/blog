@@ -72,6 +72,13 @@ describe("findStaleTagPages", () => {
     { name: "前に書き足し", files: [edited(`\n${old}`)], tags: [], stale: [] },
     { name: "後ろに書き足し", files: [edited(`${old}\n補足\n`)], tags: [], stale: [] },
     {
+      name: "後ろに書き足した末尾が生成した形と同じ",
+      files: [edited(`${old}\n## 手書きの追記\n\n<PostCardList :posts='[]' />\n`)],
+      tags: [],
+      stale: [],
+    },
+    { name: "一覧の閉じが無い", files: [edited(old.replace("' />", ""))], tags: [], stale: [] },
+    {
       name: "見出しの下に書き足し",
       files: [edited(old.replace("<PostCardList", "補足\n\n<PostCardList"))],
       tags: [],

@@ -1,4 +1,4 @@
-// frontmatter から見出しまで。作ったページかどうかの判定にも使う。
+// 記事の一覧の JSON が始まる直前まで。作ったページかどうかの判定にも使う。
 function tagPageHead(tag: string): string {
   return `---
 title: "${tag} の記事一覧"
@@ -23,7 +23,14 @@ export type TagPageFile = { name: string; content: string };
 const normalize = (text: string) => text.normalize("NFC");
 
 function isGenerated(tag: string, content: string): boolean {
-  return normalize(content).startsWith(normalize(tagPageHead(tag))) && content.endsWith(TAIL);
+  const head = normalize(tagPageHead(tag));
+  const text = normalize(content);
+  if (!text.startsWith(head)) {
+    return false;
+  }
+  // JSON の中の単引用符は置き換えてあるので、最初に出てくるものが TAIL の始まりになる
+  const rest = text.slice(head.length);
+  return rest.slice(rest.indexOf("'")) === TAIL;
 }
 
 /** 今のタグに無いタグのページのファイル名を返す。renderTagPage が作った形でないファイルは含めない。 */

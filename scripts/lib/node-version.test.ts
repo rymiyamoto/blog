@@ -10,7 +10,7 @@ describe("checkNodeVersion", () => {
   const differs = /^版が違う/;
   const unreadable = /x\.y\.z として読めない/;
   const alias = /node の別名/;
-  const missing = /node が無い/;
+  const missing = /node の行が見つからない.*node = "x\.y\.z" の 1 行で書く/;
   const cases: { name: string; miseToml: string; running?: string; message: RegExp }[] = [
     { name: "x.y.z", miseToml: PLAIN, message: same },
     { name: "単引用符", miseToml: tools("node = '26.12.1'"), message: same },
@@ -77,6 +77,13 @@ describe("checkNodeVersion", () => {
     { name: "ほかの表の node だけ", miseToml: '[tools]\n[env]\nnode = "26.12.1"\n', message: missing },
     { name: "[tools.node] の表", miseToml: '[tools.node]\nversion = "26.12.1"\n', message: missing },
     { name: "[[tools]]", miseToml: '[[tools]]\nnode = "26.12.1"\n', message: missing },
+    {
+      name: "最上位の tools のインラインテーブル",
+      miseToml: 'tools = { node = "26.12.1" }\n',
+      message: missing,
+    },
+    { name: "最上位の tools.node", miseToml: 'tools.node = "26.12.1"\n', message: missing },
+    { name: '["tools"]', miseToml: '["tools"]\nnode = "26.12.1"\n', message: missing },
     { name: "見出しがコメント", miseToml: '# [tools]\nnode = "26.12.1"\n', message: missing },
 
     {

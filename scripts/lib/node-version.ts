@@ -41,7 +41,7 @@ function readMiseNodeVersion(miseToml: string): { version: string } | string {
     return "mise.toml の [tools] に node の別名 (nodejs・core:node) がある。node だけにする";
   }
   if (values.length === 0) {
-    return "mise.toml の [tools] に node が無い";
+    return 'mise.toml の [tools] の下に node の行が見つからない。[tools] の見出しの下に node = "x.y.z" の 1 行で書く';
   }
   if (values.length > 1) {
     return "mise.toml の [tools] に node が複数ある";

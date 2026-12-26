@@ -7,12 +7,25 @@ https://pandam-blog.pages.dev で公開しています
 
 | 技術スタック | 説明 |
 | --- | --- |
-| dev container | VSCodeのdev containerを使って、開発環境を構築 |
+| mise | Node.js と pnpm の版を揃えて、開発環境を構築 |
 | Vue 3 + TypeScript + Vite + VitePress | VitePress でmarkdown管理 |
 | Cloudflare Pages | 静的サイトホスティングサービス、圧倒的無料うれしみ |
 
 最近Reactばっかり使ってたので、Vueの勉強も兼ねて作成しました。<br>
 VitePressを使って、Markdownで記事を書けるようにしているので、気軽に更新できるはず...
+
+## 始め方
+
+[mise](https://mise.jdx.dev/) を入れて[シェルで有効にして](https://mise.jdx.dev/getting-started.html#activate-mise)から、リポジトリの最上位で実行する。
+
+```sh
+$ mise trust
+$ mise install
+$ pnpm install
+$ pnpm dev
+```
+
+http://localhost:5173 で開ける。
 
 ## docs配下
 

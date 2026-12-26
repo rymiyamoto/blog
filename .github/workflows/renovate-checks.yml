@@ -6,7 +6,7 @@ on:
       - renovate.json
       - pnpm-workspace.yaml
       - package.json
-      - Dockerfile
+      - mise.toml
       - scripts/**
       - .github/workflows/renovate-checks.yml
       - .github/workflows/actions.lock
@@ -16,7 +16,7 @@ on:
       - renovate.json
       - pnpm-workspace.yaml
       - package.json
-      - Dockerfile
+      - mise.toml
       - scripts/**
       - .github/workflows/renovate-checks.yml
       - .github/workflows/actions.lock
@@ -29,30 +29,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Node の版は開発で使う Dockerfile の node イメージのタグだけに書き、ここから読む
-  node-version:
-    name: Read Node.js version
-    runs-on: ubuntu-slim
-    timeout-minutes: 5
-    outputs:
-      version: ${{ steps.read.outputs.version }}
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - name: Read Node.js version from Dockerfile
-        id: read
-        run: |
-          versions=$(sed -nE 's/^FROM[[:space:]]+node:([0-9]+\.[0-9]+\.[0-9]+)([-@[:space:]].*)?$/\1/p' Dockerfile)
-          if [ "$(printf '%s\n' "$versions" | grep -c .)" -ne 1 ]; then
-            echo "::error::Dockerfile の FROM node:x.y.z がちょうど 1 つでない: ${versions:-なし}"
-            exit 1
-          fi
-          echo "version=$versions" >> "$GITHUB_OUTPUT"
-
   test:
     name: Test
-    needs: node-version
     runs-on: ubuntu-slim
     timeout-minutes: 5
     steps:
@@ -62,15 +40,16 @@ jobs:
       # 検査は Node の標準ライブラリだけで動くので、pnpm install はしない
       - uses: actions/setup-node@v7.2.0
         with:
-          node-version: ${{ needs.node-version.outputs.version }}
+          node-version-file: mise.toml
           package-manager-cache: false
+      - name: Check Node.js version
+        run: node scripts/check-renovate.ts node-version
       # 手順を package.json と二重に持たないよう、pnpm を入れずに package.json の test を node --run で走らせる。
       # 失敗を見逃すように壊れても気づけるよう、test は run-tests.ts 自身のテストを先に node --test だけで走らせる
       - run: node --run test
 
   release-age:
     name: Check minimumReleaseAge
-    needs: node-version
     runs-on: ubuntu-slim
     timeout-minutes: 5
     steps:
@@ -79,21 +58,8 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v7.2.0
         with:
-          node-version: ${{ needs.node-version.outputs.version }}
+          node-version-file: mise.toml
           package-manager-cache: false
+      - name: Check Node.js version
+        run: node scripts/check-renovate.ts node-version
       - run: node scripts/check-renovate.ts release-age
-
-  pnpm-version:
-    name: Check pnpm version
-    needs: node-version
-    runs-on: ubuntu-slim
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7.2.0
-        with:
-          node-version: ${{ needs.node-version.outputs.version }}
-          package-manager-cache: false
-      - run: node scripts/check-renovate.ts pnpm-version

@@ -1,7 +1,8 @@
-// リポジトリの最上位で `node scripts/check-renovate.ts <release-age|pnpm-version>` として動かす。
+// リポジトリの最上位で `node scripts/check-renovate.ts <検査の名前>` として動かす。
 // release-age は脆弱性の更新と pnpm の待つ期間のずれと、lockfile の作り直しが待たない設定のままかを確かめる。
+// node-version は mise.toml の Node.js の版と、この検査を動かしている版が同じかを確かめる。
 import { readFileSync } from "node:fs";
-import { checkPnpmVersion } from "./lib/pnpm-version.ts";
+import { checkNodeVersion } from "./lib/node-version.ts";
 import { checkLockFileMaintenanceAge, checkReleaseAge, type CheckResult } from "./lib/release-age.ts";
 
 function read(path: string): string {
@@ -16,9 +17,7 @@ const checks: Record<string, () => CheckResult[]> = {
       checkLockFileMaintenanceAge(renovateJson),
     ];
   },
-  "pnpm-version": () => [
-    checkPnpmVersion(read("Dockerfile"), read("package.json"), read("renovate.json")),
-  ],
+  "node-version": () => [checkNodeVersion(read("mise.toml"), process.versions.node)],
 };
 
 const name = process.argv[2] ?? "";

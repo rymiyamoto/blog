@@ -6,6 +6,7 @@ import { getDocsPath } from '@/utils/paths';
 import { DUMMY_THUMBNAIL, MAX_DESCRIPTION_LENGTH, MAX_LATEST_POSTS } from '@/constants/post'
 import { excerpt } from '../../../scripts/lib/excerpt'
 import { selectPostFiles } from '../../../scripts/lib/post-files'
+import { replaceTagLinks } from '../../../scripts/lib/tag-links'
 import { findStaleTagPages, renderPostCardList, renderTagPage } from '../../../scripts/lib/tag-page'
 
 function formatDate(dateStr: string): string {
@@ -26,7 +27,7 @@ function getPosts() {
       date: formatDate(data.date || ''),
       tags: data.tags || [],
       thumbnail: data.thumbnail || DUMMY_THUMBNAIL,
-      excerpt: excerpt(content, MAX_DESCRIPTION_LENGTH),
+      excerpt: excerpt(replaceTagLinks(content, []), MAX_DESCRIPTION_LENGTH),
       path: `/posts/${file.replace(/\.md$/, '')}`
     }
   }).reverse()

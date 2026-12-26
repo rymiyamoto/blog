@@ -2,12 +2,14 @@ import type { Plugin } from 'vite'
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
+import { decodeHtmlEntities } from '../../../scripts/lib/html-entities'
 
 const CACHE_FILE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../ogp-cache.json'
 )
 
+// 取得した HTML に書かれたままの値で、実体参照は使うときに戻す。戻した値を保存すると、前から残っているキャッシュと区別できない。
 type OgpData = { title: string; description: string; image: string }
 type OgpCache = Record<string, OgpData>
 
@@ -53,7 +55,11 @@ function escapeAttr(s: string) {
     .replace(/"/g, '&quot;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/\r?\n/g, '&#10;')
+    .replace(/\r\n?|\n/g, '&#10;')
+}
+
+function escapeOgpValue(value: string) {
+  return escapeAttr(decodeHtmlEntities(value))
 }
 
 // Split markdown into processable / skip (code blocks) segments
@@ -102,7 +108,7 @@ export function ogpEmbedPlugin(): Plugin {
             const ogp = cache[url]
             if (!ogp) continue
 
-            const tag = `<LinkCard url="${escapeAttr(url)}" title="${escapeAttr(ogp.title)}" description="${escapeAttr(ogp.description)}" image="${escapeAttr(ogp.image)}" />`
+            const tag = `<LinkCard url="${escapeAttr(url)}" title="${escapeOgpValue(ogp.title)}" description="${escapeOgpValue(ogp.description)}" image="${escapeOgpValue(ogp.image)}" />`
             result = result.replace(m[0], () => tag + '\n')
             changed = true
           }

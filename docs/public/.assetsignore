@@ -1,0 +1,2 @@
+# Pages と違い、Workers は自動では除かない
+.DS_Store

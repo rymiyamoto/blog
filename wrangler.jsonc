@@ -8,7 +8,7 @@
     "not_found_handling": "404-page"
   },
   "routes": [{ "pattern": "blog.pandam.dev", "custom_domain": true }],
-  "workers_dev": true,
+  "workers_dev": false,
   "preview_urls": true,
   // 空でも、無いと wrangler preview が止まる
   "previews": {}

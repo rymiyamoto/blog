@@ -12,7 +12,7 @@ on:
       - .github/workflows/renovate-checks.yml
       - .github/workflows/actions.lock
   push:
-    branches: [master]
+    branches: [main]
     paths:
       - renovate.json
       - pnpm-workspace.yaml

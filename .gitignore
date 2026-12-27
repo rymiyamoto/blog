@@ -15,6 +15,7 @@ dist-ssr
 docs/.vitepress/cache/
 test-results/
 playwright-report/
+.wrangler/
 
 # Editor directories and files
 .vscode/*

@@ -1,19 +1,8 @@
 name: OGP cache
 
 on:
+  # Check OGP cache は master の必須チェックにする。paths で絞ると、対象外の PR ではチェックが報告されず、待ちのままマージできなくなる
   pull_request:
-    paths:
-      - docs/**/*.md
-      - docs/.vitepress/ogp-cache.json
-      - mise.toml
-      - scripts/check-ogp-cache.ts
-      - scripts/check-renovate.ts
-      - scripts/lib/ogp-cache.ts
-      - scripts/lib/bare-urls.ts
-      - scripts/lib/node-version.ts
-      - scripts/lib/release-age.ts
-      - .github/workflows/ogp-cache.yml
-      - .github/workflows/actions.lock
   push:
     branches: [master]
     paths:

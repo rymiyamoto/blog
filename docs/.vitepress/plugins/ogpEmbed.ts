@@ -2,12 +2,16 @@ import type { Plugin } from 'vite'
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
+import { bareUrls, replaceBareUrls } from '../../../scripts/lib/bare-urls.ts'
+import { decodeHtmlEntities } from '../../../scripts/lib/html-entities.ts'
+import { metaContent } from '../../../scripts/lib/meta-content.ts'
 
 const CACHE_FILE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../ogp-cache.json'
 )
 
+// 取得した HTML に書かれたままの値で、実体参照は使うときに戻す。戻した値を保存すると、前から残っているキャッシュと区別できない。
 type OgpData = { title: string; description: string; image: string }
 type OgpCache = Record<string, OgpData>
 
@@ -31,16 +35,10 @@ async function fetchOgp(url: string): Promise<OgpData | null> {
     if (!res.ok) return null
     const html = await res.text()
 
-    const getMeta = (prop: string) => {
-      const a = html.match(new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]+content=["']([^"']*?)["']`, 'i'))
-      const b = html.match(new RegExp(`<meta[^>]+content=["']([^"']*?)["'][^>]+(?:property|name)=["']${prop}["']`, 'i'))
-      return (a ?? b)?.[1]?.trim() ?? ''
-    }
-
     return {
-      title: getMeta('og:title') || html.match(/<title[^>]*>([^<]+)/i)?.[1]?.trim() || '',
-      description: getMeta('og:description') || getMeta('description'),
-      image: getMeta('og:image'),
+      title: metaContent(html, 'og:title') || html.match(/<title[^<>]*>([^<]+)/i)?.[1]?.trim() || '',
+      description: metaContent(html, 'og:description') || metaContent(html, 'description'),
+      image: metaContent(html, 'og:image'),
     }
   } catch {
     return null
@@ -53,7 +51,11 @@ function escapeAttr(s: string) {
     .replace(/"/g, '&quot;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/\r?\n/g, '&#10;')
+    .replace(/\r\n?|\n/g, '&#10;')
+}
+
+function escapeOgpValue(value: string) {
+  return escapeAttr(decodeHtmlEntities(value))
 }
 
 // Split markdown into processable / skip (code blocks) segments
@@ -87,14 +89,10 @@ export function ogpEmbedPlugin(): Plugin {
 
       const processed = await Promise.all(
         segments.map(async (seg) => {
-          if (seg.isCode ?? seg.skip) return seg.text
+          if (seg.skip) return seg.text
 
-          const matches = [...seg.text.matchAll(/^(https?:\/\/[^\s<>"'[\]()]+)\s*$/gm)]
-          if (matches.length === 0) return seg.text
-
-          let result = seg.text
-          for (const m of matches) {
-            const url = m[1]
+          const cards = new Map<string, string>()
+          for (const url of bareUrls(seg.text)) {
             if (!cache[url]) {
               const ogp = await fetchOgp(url)
               if (ogp) { cache[url] = ogp; cacheUpdated = true }
@@ -102,11 +100,10 @@ export function ogpEmbedPlugin(): Plugin {
             const ogp = cache[url]
             if (!ogp) continue
 
-            const tag = `<LinkCard url="${escapeAttr(url)}" title="${escapeAttr(ogp.title)}" description="${escapeAttr(ogp.description)}" image="${escapeAttr(ogp.image)}" />`
-            result = result.replace(m[0], () => tag + '\n')
+            cards.set(url, `<LinkCard url="${escapeAttr(url)}" title="${escapeOgpValue(ogp.title)}" description="${escapeOgpValue(ogp.description)}" image="${escapeOgpValue(ogp.image)}" />`)
             changed = true
           }
-          return result
+          return replaceBareUrls(seg.text, cards)
         })
       )
 

@@ -2,9 +2,11 @@ import { defineConfig } from 'vitepress'
 import path from 'path'
 import { getAllTags } from '../src/utils/tags.ts'
 import { ogpEmbedPlugin } from './plugins/ogpEmbed.ts'
+import { escapeHtml } from '../../scripts/lib/escape.ts'
 
 const tagItems = getAllTags().map(tag => ({
-  text: tag,
+  // VitePress はサイドバーの文字を v-html で出す
+  text: escapeHtml(String(tag)),
   link: `/tags/${tag}`
 }))
 
@@ -62,6 +64,10 @@ export default defineConfig({
   },
   lastUpdated: true,
   cleanUrls: true,
+  // VitePress は題名を Markdown として読み、<T> などをタグとみなして落とす
+  transformPageData({ frontmatter }) {
+    return typeof frontmatter.title === 'string' ? { title: frontmatter.title } : undefined
+  },
   vite: {
     resolve: {
       alias: {

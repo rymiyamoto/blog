@@ -78,3 +78,27 @@ export function checkNoOtherNodeVersion(files: {
   }
   return { ok: true, message: "Node.js の版を書いた所は .node-version だけ" };
 }
+
+const enableToolsRegex =
+  /^\s*idiomatic_version_file_enable_tools\s*=\s*\[(?<items>[^[\]#]*)\]\s*(?:#.*)?$/;
+
+// CI の setup-node は .node-version を直接読むので、手元の mise だけが読まなくなっても CI のほかの検査では気づけない
+export function checkMiseReadsNodeVersion(miseToml: string | undefined): CheckResult {
+  let table = "";
+  for (const line of (miseToml ?? "").split("\n")) {
+    const header = tableRegex.exec(line)?.groups?.table;
+    if (header !== undefined) {
+      table = normalizeKey(header);
+    }
+    const items = table === "settings" ? enableToolsRegex.exec(line)?.groups?.items : undefined;
+    const tools = items?.match(/"[^"]*"|'[^']*'/g) ?? [];
+    if (tools.some((tool) => tool.slice(1, -1) === "node")) {
+      return { ok: true, message: "mise は .node-version を読む設定になっている" };
+    }
+  }
+  return {
+    ok: false,
+    message:
+      'mise.toml の [settings] の下に、idiomatic_version_file_enable_tools = ["pnpm", "node"] のように "node" を入れて 1 行で書く。無いと手元の mise が .node-version を読まない',
+  };
+}

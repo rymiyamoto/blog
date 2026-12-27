@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { checkNodeVersion, checkNoOtherNodeVersion } from "./node-version.ts";
+import {
+  checkMiseReadsNodeVersion,
+  checkNodeVersion,
+  checkNoOtherNodeVersion,
+} from "./node-version.ts";
 
 describe("checkNodeVersion", () => {
   const RUNNING = "26.12.1";
@@ -144,6 +148,55 @@ describe("checkNoOtherNodeVersion", () => {
       const result = checkNoOtherNodeVersion({ miseToml, packageJson, rootFiles });
       assert.match(result.message, found ?? /\.node-version だけ$/);
       assert.equal(result.ok, found === undefined);
+    });
+  }
+});
+
+describe("checkMiseReadsNodeVersion", () => {
+  const KEY = "idiomatic_version_file_enable_tools";
+  const settings = (line: string) => `min_version = "2026.4.27"\n\n[settings]\n${line}\n`;
+  const cases: { name: string; miseToml?: string; ok: boolean }[] = [
+    { name: "node だけ", miseToml: settings(`${KEY} = ["node"]`), ok: true },
+    { name: "node が先頭", miseToml: settings(`${KEY} = ["node", "pnpm"]`), ok: true },
+    { name: "node が中ほど", miseToml: settings(`${KEY} = ["go", "node", "pnpm"]`), ok: true },
+    { name: "node が末尾", miseToml: settings(`${KEY} = ["pnpm", "node"]`), ok: true },
+    { name: "単引用符", miseToml: settings(`${KEY} = ['pnpm', 'node']`), ok: true },
+    { name: "空白なし", miseToml: settings(`${KEY}=["pnpm","node"]`), ok: true },
+    { name: "字下げと余分な空白", miseToml: settings(`  ${KEY}  =  [ "pnpm" , "node" ]  `), ok: true },
+    { name: "末尾のカンマ", miseToml: settings(`${KEY} = ["pnpm", "node",]`), ok: true },
+    { name: "行末のコメント", miseToml: settings(`${KEY} = ["node"] # [版]`), ok: true },
+    { name: "CRLF", miseToml: settings(`${KEY} = ["node"]`).replaceAll("\n", "\r\n"), ok: true },
+    { name: "ほかの設定の後", miseToml: settings(`jobs = 4\n${KEY} = ["node"]`), ok: true },
+    { name: "ほかの表の後の [settings]", miseToml: `[env]\nA = "1"\n${settings(`${KEY} = ["node"]`)}`, ok: true },
+
+    { name: "mise.toml なし", ok: false },
+    { name: "空の mise.toml", miseToml: "", ok: false },
+    { name: "設定なし", miseToml: settings("jobs = 4"), ok: false },
+    { name: "空の配列", miseToml: settings(`${KEY} = []`), ok: false },
+    { name: "pnpm だけ", miseToml: settings(`${KEY} = ["pnpm"]`), ok: false },
+    { name: "前方だけ一致", miseToml: settings(`${KEY} = ["node-build", "nodejs"]`), ok: false },
+    { name: "後方だけ一致", miseToml: settings(`${KEY} = ["npm:node", "xnode"]`), ok: false },
+    { name: "文字列の中の 'node'", miseToml: settings(`${KEY} = ["a,'node',b"]`), ok: false },
+    { name: "配列の後ろに余分", miseToml: settings(`${KEY} = ["node"] x`), ok: false },
+    { name: "引用符なし", miseToml: settings(`${KEY} = [node]`), ok: false },
+    { name: "配列でない", miseToml: settings(`${KEY} = "node"`), ok: false },
+    { name: "複数行の配列", miseToml: settings(`${KEY} = [\n  "node",\n]`), ok: false },
+    { name: "コメントアウトされた行", miseToml: settings(`# ${KEY} = ["node"]`), ok: false },
+    { name: "node がコメントの中", miseToml: settings(`${KEY} = ["pnpm"] # ["node"]`), ok: false },
+    { name: "途中からコメント", miseToml: settings(`${KEY} = ["pnpm", # "node"]`), ok: false },
+    { name: "名前の後ろが違うキー", miseToml: settings(`${KEY}_x = ["node"]`), ok: false },
+    { name: "名前の前が違うキー", miseToml: settings(`x_${KEY} = ["node"]`), ok: false },
+    { name: "逆の意味のキー", miseToml: settings('idiomatic_version_file_disable_tools = ["node"]'), ok: false },
+    { name: "表の外", miseToml: `${KEY} = ["node"]\n[settings]\n`, ok: false },
+    { name: "ほかの表", miseToml: `[settings]\n[env]\n${KEY} = ["node"]\n`, ok: false },
+    { name: "[settings.node]", miseToml: `[settings.node]\n${KEY} = ["node"]\n`, ok: false },
+    { name: "[settings] がコメント", miseToml: `# [settings]\n${KEY} = ["node"]\n`, ok: false },
+  ];
+  for (const { name, miseToml, ok } of cases) {
+    it(name, () => {
+      const result = checkMiseReadsNodeVersion(miseToml);
+      assert.match(result.message, ok ? /読む設定になっている$/ : /\[settings\] の下に.*1 行で書く/);
+      assert.equal(result.ok, ok);
     });
   }
 });

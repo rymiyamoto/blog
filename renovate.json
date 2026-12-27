@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "rymiyamoto/pandam-slide に揃えた設定。npm パッケージ・pnpm (package.json の packageManager)・Node.js (.node-version。mise・CI・Cloudflare Pages もここから読む) を Renovate が更新し、GitHub Actions (uses: と actions.lock) は Dependabot が更新する (.github/dependabot.yml)。PR では更新後の Node.js での Cloudflare Pages のビルドと、同じ版でビルドして表示と画面の動きを確かめる e2e (e2e.yml) のほか、package.json や .node-version などが変わるときは設定と版の検査 (renovate-checks.yml) が走る。e2e は見た目の崩れまでは比べないので automerge はしない。脆弱性の更新も pnpm-workspace.yaml の minimumReleaseAge (2 日) と同じだけ待つ。待たないと pnpm が新しすぎる版を拒んで lockfile を作れない。",
+  "description": "rymiyamoto/pandam-slide に揃えた設定。npm パッケージ・pnpm (package.json の packageManager)・Node.js (.node-version。mise・CI・Cloudflare の Workers Builds もここから読む) を Renovate が更新し、GitHub Actions (uses: と actions.lock) は Dependabot が更新する (.github/dependabot.yml)。PR では更新後の Node.js での Workers Builds のビルドと、同じ版でビルドして表示と画面の動きを確かめる e2e (e2e.yml) のほか、package.json や .node-version などが変わるときは設定と版の検査 (renovate-checks.yml) が走る。e2e は見た目の崩れまでは比べないので automerge はしない。脆弱性の更新も pnpm-workspace.yaml の minimumReleaseAge (2 日) と同じだけ待つ。待たないと pnpm が新しすぎる版を拒んで lockfile を作れない。",
   "extends": ["config:recommended", ":semanticCommits", ":semanticCommitTypeAll(chore)"],
   "timezone": "Asia/Tokyo",
   "schedule": ["* 0-12 * * 1"],

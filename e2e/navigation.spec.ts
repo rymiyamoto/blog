@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { MAX_LATEST_POSTS } from "../docs/src/constants/post.ts";
-import { expect, firstHeading, open, siteTitle, test } from "./fixtures.ts";
+import { canonicalLink, expect, firstHeading, open, publicUrl, siteTitle, test } from "./fixtures.ts";
 import { posts, type SitePage, tagPath, tags } from "./site.ts";
 
 const latestPosts = posts.slice(0, MAX_LATEST_POSTS);
@@ -18,6 +18,7 @@ async function expectCards(page: Page, expected: SitePage[]): Promise<void> {
 async function expectOpened(page: Page, { path, title }: Pick<SitePage, "path" | "title">) {
   await expect(page).toHaveURL((url) => url.pathname === path);
   await expect(page).toHaveTitle(siteTitle(title));
+  await expect(canonicalLink(page)).toHaveAttribute("href", publicUrl(path));
   await expect(firstHeading(page)).toBeVisible();
 }
 
@@ -118,6 +119,7 @@ for (const path of ["/no-such-page", "/posts/no-such-post", "/tags/no-such-tag"]
     test("404 の表示になる", async ({ page }) => {
       await open(page, path, 404);
       await expect(page.getByRole("heading", { name: "PAGE NOT FOUND" })).toBeVisible();
+      await expect(canonicalLink(page)).toHaveCount(0);
     });
   });
 }

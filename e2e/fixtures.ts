@@ -1,4 +1,5 @@
 import { test as base, expect, type Page, type Request } from "@playwright/test";
+import { SITE_URL } from "../scripts/lib/site-url.ts";
 
 type Fixtures = {
   missingPath: string | undefined;
@@ -72,6 +73,10 @@ export const test = base.extend<Fixtures>({
 export { expect };
 
 export const siteTitle = (title: string) => `${title} - パンダムの徒然なる日記`;
+
+export const canonicalLink = (page: Page) => page.locator('link[rel="canonical"]');
+
+export const publicUrl = (path: string) => `${SITE_URL}${path}`;
 
 export async function open(page: Page, path: string, status = 200): Promise<void> {
   const response = await page.goto(path);

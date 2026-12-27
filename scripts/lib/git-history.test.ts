@@ -23,12 +23,15 @@ describe("fetchFullHistory", () => {
   const git = (cwd: string, ...args: string[]) =>
     execFileSync("git", args, { cwd, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 
+  const url = (name: string) => pathToFileURL(join(root, name)).href;
+
   before(() => {
     root = mkdtempSync(join(tmpdir(), "git-history-"));
     git(root, "init", "-q", "origin");
     for (const message of ["1", "2", "3"]) {
       git(join(root, "origin"), "commit", "-q", "--allow-empty", "-m", message);
     }
+    git(root, "clone", "-q", "--depth=2", url("origin"), "shallow-origin");
   });
   after(() => rmSync(root, { recursive: true, force: true }));
 
@@ -38,8 +41,10 @@ describe("fetchFullHistory", () => {
   const sshRemote = "ssh://example.invalid/repository";
   const cases: {
     name: string;
+    source?: string;
     depth?: number;
-    remote?: string;
+    // null なら remote を消す
+    remote?: string | null;
     env?: NodeJS.ProcessEnv;
     timeoutMs?: number;
     status: string;
@@ -59,6 +64,22 @@ describe("fetchFullHistory", () => {
       status: "failed",
       reason: /^git fetch --unshallow: .*nonexistent/s,
       commits: 1,
+    },
+    {
+      name: "remote が無ければ失敗を返す",
+      depth: 1,
+      remote: null,
+      status: "failed",
+      reason: /履歴がそろっていない/,
+      commits: 1,
+    },
+    {
+      name: "取得元も浅ければ失敗を返す",
+      source: "shallow-origin",
+      depth: 1,
+      status: "failed",
+      reason: /履歴がそろっていない/,
+      commits: 2,
     },
     {
       name: "応答が無ければ時間切れで失敗を返す",
@@ -95,12 +116,15 @@ describe("fetchFullHistory", () => {
       commits: 3,
     },
   ];
-  for (const [i, { name, depth, remote, env: extra, timeoutMs = 30_000, status, reason, commits }] of cases.entries()) {
+  for (const [i, testCase] of cases.entries()) {
+    const { name, source = "origin", depth, remote, env: extra, timeoutMs = 30_000, status, reason, commits } = testCase;
     it(name, () => {
       const cwd = join(root, `clone-${i}`);
       const depthArgs = depth === undefined ? [] : [`--depth=${depth}`];
-      git(root, "clone", "-q", ...depthArgs, pathToFileURL(join(root, "origin")).href, cwd);
-      if (remote !== undefined) {
+      git(root, "clone", "-q", ...depthArgs, url(source), cwd);
+      if (remote === null) {
+        git(cwd, "remote", "remove", "origin");
+      } else if (remote !== undefined) {
         git(cwd, "remote", "set-url", "origin", remote);
       }
       const got = fetchFullHistory({ cwd, env: { ...env, ...extra }, timeoutMs });

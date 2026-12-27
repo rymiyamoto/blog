@@ -20,11 +20,16 @@ export function fetchFullHistory({ cwd, env, timeoutMs }: GitOptions): HistoryRe
     }
     return stdout.trim();
   };
+  const isComplete = () => git("rev-parse", "--is-shallow-repository") === "false";
   try {
-    if (git("rev-parse", "--is-shallow-repository") === "false") {
+    if (isComplete()) {
       return { status: "complete" };
     }
     git("fetch", "--unshallow");
+    // remote が無いときや取得元も浅いときは、履歴がそろわなくても終了コード 0 で終わる
+    if (!isComplete()) {
+      throw new Error("git fetch --unshallow は成功したが、履歴がそろっていない。remote が無いか、取得元も浅い");
+    }
     return { status: "fetched" };
   } catch (error) {
     return { status: "failed", reason: error instanceof Error ? error.message : String(error) };

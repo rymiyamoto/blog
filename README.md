@@ -66,3 +66,13 @@ docs
 ```sh
 $ pnpm new 2025-03-07
 ```
+
+### リンクカード
+
+URL だけの行を書くと、ビルドのときにそのページの OGP を取ってリンクカードにする。取った結果は `docs/.vitepress/ogp-cache.json` に保存され、そこにある URL は取りに行かない。
+
+URL を足したら `pnpm build` を流し、`ogp-cache.json` の変更も記事と一緒にコミットする。忘れていないかは次のコマンドで確かめられる (CI でも走る)。題名を取れないページの URL は保存されないので、落ちたときに出る形で手で足す。
+
+```sh
+$ node scripts/check-ogp-cache.ts
+```

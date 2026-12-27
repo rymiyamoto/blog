@@ -14,6 +14,8 @@ dist-ssr
 *.local
 docs/.vitepress/cache/
 docs/.vitepress/ogp-cache.json
+test-results/
+playwright-report/
 
 # Editor directories and files
 .vscode/*

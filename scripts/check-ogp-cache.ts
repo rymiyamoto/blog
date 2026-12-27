@@ -26,8 +26,9 @@ if (missing.length === 0) {
     console.error(`::error::${file} の ${url} が ${CACHE_FILE} にありません。`);
   }
   console.error(`
-直し方: pnpm build を流して、${CACHE_FILE} の変更をコミットしてください。
-ビルドしても増えない URL は、ページから題名を取れていません。題名なしのカードでよければ、次の形で手で足してください:
+直し方: pnpm build を流し、${CACHE_FILE} の差分の title などを確かめてからコミットしてください。
+増えない URL は題名を取れていません。一時的な失敗のこともあるので、まず pnpm build を流し直してください。
+それでも取れないときだけ、次の形で手で足してください (URL だけのカードになります):
   "${missing[0].url}": { "title": "", "description": "", "image": "" }`);
   process.exitCode = 1;
 }

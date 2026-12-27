@@ -67,7 +67,7 @@ export default defineConfig({
   cleanUrls: true,
   sitemap: {
     hostname: SITE_URL,
-    // lastmod は載せない。Cloudflare Pages でビルドすると、更新日に関係なく全ページが同じ日時になる
+    // lastmod は載せない。履歴を取れなかったビルドでは、更新日に関係なく全ページが同じ日時になる
     transformItems: items =>
       items.flatMap(item => {
         const url = publicUrl(item.url)

@@ -9,7 +9,7 @@ https://blog.pandam.dev で公開しています
 | --- | --- |
 | mise | Node.js と pnpm の版を揃えて、開発環境を構築 |
 | Vue 3 + TypeScript + Vite + VitePress | VitePress でmarkdown管理 |
-| Cloudflare Workers | 静的サイトホスティングサービス、圧倒的無料うれしみ |
+| Cloudflare Workers | 静的サイトの配信に使用、圧倒的無料うれしみ |
 
 最近Reactばっかり使ってたので、Vueの勉強も兼ねて作成しました。<br>
 VitePressを使って、Markdownで記事を書けるようにしているので、気軽に更新できるはず...

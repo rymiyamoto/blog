@@ -1,35 +1,10 @@
 name: E2E
 
 on:
+  # E2E は master の必須チェックにする。paths で絞ると、対象外の PR ではチェックが報告されず、待ちのままマージできなくなる
   pull_request:
-    paths:
-      - docs/**
-      - e2e/**
-      - playwright.config.ts
-      - package.json
-      - pnpm-lock.yaml
-      - pnpm-workspace.yaml
-      - mise.toml
-      - scripts/check-renovate.ts
-      - scripts/lib/node-version.ts
-      - scripts/lib/release-age.ts
-      - .github/workflows/e2e.yml
-      - .github/workflows/actions.lock
   push:
     branches: [master]
-    paths:
-      - docs/**
-      - e2e/**
-      - playwright.config.ts
-      - package.json
-      - pnpm-lock.yaml
-      - pnpm-workspace.yaml
-      - mise.toml
-      - scripts/check-renovate.ts
-      - scripts/lib/node-version.ts
-      - scripts/lib/release-age.ts
-      - .github/workflows/e2e.yml
-      - .github/workflows/actions.lock
 
 permissions:
   contents: read

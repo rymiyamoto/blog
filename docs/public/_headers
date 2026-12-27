@@ -1,4 +1,4 @@
-# Workers は自動では付けない
+# 下のヘッダーは Workers が自動では付けない
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin

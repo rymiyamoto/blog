@@ -1,10 +1,10 @@
 name: OGP cache
 
 on:
-  # Check OGP cache は master の必須チェックにする。paths で絞ると、対象外の PR ではチェックが報告されず、待ちのままマージできなくなる
+  # Check OGP cache は main の必須チェックにする。paths で絞ると、対象外の PR ではチェックが報告されず、待ちのままマージできなくなる
   pull_request:
   push:
-    branches: [master]
+    branches: [main]
     paths:
       - docs/**/*.md
       - docs/.vitepress/ogp-cache.json

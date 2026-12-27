@@ -5,25 +5,18 @@ import path from 'node:path'
 import { bareUrls, replaceBareUrls } from '../../../scripts/lib/bare-urls.ts'
 import { decodeHtmlEntities } from '../../../scripts/lib/html-entities.ts'
 import { metaContent } from '../../../scripts/lib/meta-content.ts'
+import { type OgpCache, type OgpData, serializeOgpCache } from '../../../scripts/lib/ogp-cache.ts'
 
 const CACHE_FILE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../ogp-cache.json'
 )
 
-// 取得した HTML に書かれたままの値で、実体参照は使うときに戻す。戻した値を保存すると、前から残っているキャッシュと区別できない。
-type OgpData = { title: string; description: string; image: string }
-type OgpCache = Record<string, OgpData>
-
-function loadCache(): OgpCache {
+function loadCache(file: string): OgpCache {
   try {
-    if (fs.existsSync(CACHE_FILE)) return JSON.parse(fs.readFileSync(CACHE_FILE, 'utf-8'))
+    if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf-8'))
   } catch {}
   return {}
-}
-
-function saveCache(cache: OgpCache): void {
-  fs.writeFileSync(CACHE_FILE, JSON.stringify(cache, null, 2) + '\n')
 }
 
 async function fetchOgp(url: string): Promise<OgpData | null> {
@@ -58,8 +51,10 @@ function escapeOgpValue(value: string) {
   return escapeAttr(decodeHtmlEntities(value))
 }
 
-export function ogpEmbedPlugin(): Plugin {
-  const cache = loadCache()
+export function ogpEmbedPlugin(cacheFile = CACHE_FILE): Plugin {
+  const cache = loadCache(cacheFile)
+  // 一時的に OGP を返さないページもあるので、題名の無い応答は保存せず、次のビルドで取り直す。
+  const untitled: OgpCache = {}
 
   return {
     name: 'vitepress-ogp-embed',
@@ -71,17 +66,23 @@ export function ogpEmbedPlugin(): Plugin {
       let cacheUpdated = false
       const cards = new Map<string, string>()
       for (const url of bareUrls(code)) {
-        if (!cache[url]) {
-          const ogp = await fetchOgp(url)
-          if (ogp) { cache[url] = ogp; cacheUpdated = true }
+        let ogp: OgpData | null = cache[url] ?? untitled[url] ?? null
+        if (!ogp) {
+          ogp = await fetchOgp(url)
+          if (!ogp) continue
+
+          if (ogp.title) {
+            cache[url] = ogp
+            cacheUpdated = true
+          } else {
+            untitled[url] = ogp
+          }
         }
-        const ogp = cache[url]
-        if (!ogp) continue
 
         cards.set(url, `<LinkCard url="${escapeAttr(url)}" title="${escapeOgpValue(ogp.title)}" description="${escapeOgpValue(ogp.description)}" image="${escapeOgpValue(ogp.image)}" />`)
       }
 
-      if (cacheUpdated) saveCache(cache)
+      if (cacheUpdated) fs.writeFileSync(cacheFile, serializeOgpCache(cache))
       if (cards.size === 0) return null
 
       return replaceBareUrls(code, cards)

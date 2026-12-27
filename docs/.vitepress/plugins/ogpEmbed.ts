@@ -1,30 +1,15 @@
 import type { Plugin } from 'vite'
-import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { bareUrls, replaceBareUrls } from '../../../scripts/lib/bare-urls.ts'
 import { decodeHtmlEntities } from '../../../scripts/lib/html-entities.ts'
 import { metaContent } from '../../../scripts/lib/meta-content.ts'
+import { addToOgpCache, type OgpCache, type OgpData, readOgpCache } from '../../../scripts/lib/ogp-cache.ts'
 
 const CACHE_FILE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../ogp-cache.json'
 )
-
-// 取得した HTML に書かれたままの値で、実体参照は使うときに戻す。戻した値を保存すると、前から残っているキャッシュと区別できない。
-type OgpData = { title: string; description: string; image: string }
-type OgpCache = Record<string, OgpData>
-
-function loadCache(): OgpCache {
-  try {
-    if (fs.existsSync(CACHE_FILE)) return JSON.parse(fs.readFileSync(CACHE_FILE, 'utf-8'))
-  } catch {}
-  return {}
-}
-
-function saveCache(cache: OgpCache): void {
-  fs.writeFileSync(CACHE_FILE, JSON.stringify(cache, null, 2) + '\n')
-}
 
 async function fetchOgp(url: string): Promise<OgpData | null> {
   try {
@@ -58,23 +43,10 @@ function escapeOgpValue(value: string) {
   return escapeAttr(decodeHtmlEntities(value))
 }
 
-// Split markdown into processable / skip (code blocks) segments
-function splitSegments(md: string): { text: string; skip: boolean }[] {
-  const result: { text: string; skip: boolean }[] = []
-  const re = /^(`{3,}|~{3,})[^\n]*\n[\s\S]*?\1\s*$/gm
-  let last = 0
-  let m: RegExpExecArray | null
-  while ((m = re.exec(md)) !== null) {
-    if (m.index > last) result.push({ text: md.slice(last, m.index), skip: false })
-    result.push({ text: m[0], skip: true })
-    last = re.lastIndex
-  }
-  if (last < md.length) result.push({ text: md.slice(last), skip: false })
-  return result
-}
-
-export function ogpEmbedPlugin(): Plugin {
-  const cache = loadCache()
+export function ogpEmbedPlugin(cacheFile = CACHE_FILE): Plugin {
+  const cache = readOgpCache(cacheFile)
+  // 一時的に OGP を返さないページもあるので、題名の無い応答は保存せず、次のビルドで取り直す。
+  const untitled: OgpCache = {}
 
   return {
     name: 'vitepress-ogp-embed',
@@ -83,34 +55,31 @@ export function ogpEmbedPlugin(): Plugin {
     async transform(code, id) {
       if (!id.endsWith('.md')) return null
 
-      const segments = splitSegments(code)
-      let cacheUpdated = false
-      let changed = false
+      const fetched: OgpCache = {}
+      const cards = new Map<string, string>()
+      for (const url of bareUrls(code)) {
+        let ogp: OgpData | null = cache[url] ?? fetched[url] ?? untitled[url] ?? null
+        if (!ogp) {
+          ogp = await fetchOgp(url)
+          if (!ogp) continue
 
-      const processed = await Promise.all(
-        segments.map(async (seg) => {
-          if (seg.skip) return seg.text
-
-          const cards = new Map<string, string>()
-          for (const url of bareUrls(seg.text)) {
-            if (!cache[url]) {
-              const ogp = await fetchOgp(url)
-              if (ogp) { cache[url] = ogp; cacheUpdated = true }
-            }
-            const ogp = cache[url]
-            if (!ogp) continue
-
-            cards.set(url, `<LinkCard url="${escapeAttr(url)}" title="${escapeOgpValue(ogp.title)}" description="${escapeOgpValue(ogp.description)}" image="${escapeOgpValue(ogp.image)}" />`)
-            changed = true
+          if (ogp.title) {
+            fetched[url] = ogp
+          } else {
+            untitled[url] = ogp
           }
-          return replaceBareUrls(seg.text, cards)
-        })
-      )
+        }
 
-      if (cacheUpdated) saveCache(cache)
-      if (!changed) return null
+        cards.set(url, `<LinkCard url="${escapeAttr(url)}" title="${escapeOgpValue(ogp.title)}" description="${escapeOgpValue(ogp.description)}" image="${escapeOgpValue(ogp.image)}" />`)
+      }
 
-      return processed.join('')
+      if (Object.keys(fetched).length > 0) {
+        addToOgpCache(cacheFile, fetched)
+        Object.assign(cache, fetched)
+      }
+      if (cards.size === 0) return null
+
+      return replaceBareUrls(code, cards)
     },
   }
 }

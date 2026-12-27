@@ -44,6 +44,23 @@ describe("bareUrls と replaceBareUrls", () => {
     { name: "置き換え先が 1 つも無い", text: `${A} \n\n${ROOT}`, replacements: [], urls: [A, ROOT], expected: `${A} \n\n${ROOT}` },
     { name: "連続する行", text: `${A}\n${ROOT}\n${A}`, replacements: [[A, "<A>"], [ROOT, "<R>"]], urls: [A, ROOT, A], expected: "<A>\n\n<R>\n\n<A>\n" },
     { name: "置き換え先の $ はそのまま", text: A, replacements: [[A, "$& $1 $$"]], urls: [A], expected: "$& $1 $$\n" },
+    { name: "コードブロックの中だけ", text: `\`\`\`sh\n${A}\n\`\`\`\n`, replacements: [[A, "<A>"]], urls: [], expected: `\`\`\`sh\n${A}\n\`\`\`\n` },
+    {
+      name: "コードブロックの前・中・後",
+      text: `${A}\n\n~~~\n${ROOT}\n~~~\n\n${A}\n`,
+      replacements: [[A, "<A>"], [ROOT, "<R>"]],
+      urls: [A, A],
+      expected: `<A>\n~~~\n${ROOT}\n~~~\n\n<A>\n`,
+    },
+    {
+      name: "4 つの ` で囲んだ中の 3 つの ` では終わらない",
+      text: `\`\`\`\`\n\`\`\`\n\`\`\`\n${ROOT}\n\`\`\`\`\n${A}`,
+      replacements: [[A, "<A>"], [ROOT, "<R>"]],
+      urls: [A],
+      expected: `\`\`\`\`\n\`\`\`\n\`\`\`\n${ROOT}\n\`\`\`\`\n<A>\n`,
+    },
+    { name: "` 2 つはコードブロックでない", text: `\`\`\n${A}\n\`\``, replacements: [[A, "<A>"]], urls: [A], expected: "``\n<A>\n\n``" },
+    { name: "閉じていないコードブロック", text: `\`\`\`\n${A}`, replacements: [[A, "<A>"]], urls: [A], expected: "```\n<A>\n" },
   ];
   for (const { name, text, replacements, urls, expected } of cases) {
     it(name, () => {

@@ -8,6 +8,7 @@ on:
       - package.json
       - mise.toml
       - scripts/**
+      - docs/.vitepress/plugins/**
       - .github/workflows/renovate-checks.yml
       - .github/workflows/actions.lock
   push:
@@ -18,6 +19,7 @@ on:
       - package.json
       - mise.toml
       - scripts/**
+      - docs/.vitepress/plugins/**
       - .github/workflows/renovate-checks.yml
       - .github/workflows/actions.lock
 

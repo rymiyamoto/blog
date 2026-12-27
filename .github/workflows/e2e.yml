@@ -12,6 +12,7 @@ on:
       - package.json
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
+      - .node-version
       - mise.toml
       - scripts/check-renovate.ts
       - scripts/lib/node-version.ts
@@ -38,7 +39,7 @@ jobs:
       - uses: pnpm/action-setup@v6.1.1
       - uses: actions/setup-node@v7.2.0
         with:
-          node-version-file: mise.toml
+          node-version-file: .node-version
           cache: pnpm
       - name: Check Node.js version
         run: node scripts/check-renovate.ts node-version

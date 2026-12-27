@@ -8,6 +8,7 @@ on:
     paths:
       - docs/**/*.md
       - docs/.vitepress/ogp-cache.json
+      - .node-version
       - mise.toml
       - scripts/check-ogp-cache.ts
       - scripts/check-renovate.ts
@@ -37,7 +38,7 @@ jobs:
       # 検査は Node の標準ライブラリだけで動くので、pnpm install はしない
       - uses: actions/setup-node@v7.2.0
         with:
-          node-version-file: mise.toml
+          node-version-file: .node-version
           package-manager-cache: false
       - name: Check Node.js version
         run: node scripts/check-renovate.ts node-version

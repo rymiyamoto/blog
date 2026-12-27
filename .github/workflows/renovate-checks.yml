@@ -6,6 +6,7 @@ on:
       - renovate.json
       - pnpm-workspace.yaml
       - package.json
+      - .node-version
       - mise.toml
       - scripts/**
       - docs/.vitepress/plugins/**
@@ -17,6 +18,7 @@ on:
       - renovate.json
       - pnpm-workspace.yaml
       - package.json
+      - .node-version
       - mise.toml
       - scripts/**
       - docs/.vitepress/plugins/**
@@ -42,7 +44,7 @@ jobs:
       # 検査は Node の標準ライブラリだけで動くので、pnpm install はしない
       - uses: actions/setup-node@v7.2.0
         with:
-          node-version-file: mise.toml
+          node-version-file: .node-version
           package-manager-cache: false
       - name: Check Node.js version
         run: node scripts/check-renovate.ts node-version
@@ -60,7 +62,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v7.2.0
         with:
-          node-version-file: mise.toml
+          node-version-file: .node-version
           package-manager-cache: false
       - name: Check Node.js version
         run: node scripts/check-renovate.ts node-version

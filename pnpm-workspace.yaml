@@ -3,3 +3,5 @@ minimumReleaseAge: 2880
 
 allowBuilds:
   esbuild: true
+  # バイナリは optionalDependencies で入るので、なくても動く
+  workerd: false

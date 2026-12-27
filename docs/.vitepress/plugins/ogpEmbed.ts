@@ -58,21 +58,6 @@ function escapeOgpValue(value: string) {
   return escapeAttr(decodeHtmlEntities(value))
 }
 
-// Split markdown into processable / skip (code blocks) segments
-function splitSegments(md: string): { text: string; skip: boolean }[] {
-  const result: { text: string; skip: boolean }[] = []
-  const re = /^(`{3,}|~{3,})[^\n]*\n[\s\S]*?\1\s*$/gm
-  let last = 0
-  let m: RegExpExecArray | null
-  while ((m = re.exec(md)) !== null) {
-    if (m.index > last) result.push({ text: md.slice(last, m.index), skip: false })
-    result.push({ text: m[0], skip: true })
-    last = re.lastIndex
-  }
-  if (last < md.length) result.push({ text: md.slice(last), skip: false })
-  return result
-}
-
 export function ogpEmbedPlugin(): Plugin {
   const cache = loadCache()
 
@@ -83,34 +68,23 @@ export function ogpEmbedPlugin(): Plugin {
     async transform(code, id) {
       if (!id.endsWith('.md')) return null
 
-      const segments = splitSegments(code)
       let cacheUpdated = false
-      let changed = false
+      const cards = new Map<string, string>()
+      for (const url of bareUrls(code)) {
+        if (!cache[url]) {
+          const ogp = await fetchOgp(url)
+          if (ogp) { cache[url] = ogp; cacheUpdated = true }
+        }
+        const ogp = cache[url]
+        if (!ogp) continue
 
-      const processed = await Promise.all(
-        segments.map(async (seg) => {
-          if (seg.skip) return seg.text
-
-          const cards = new Map<string, string>()
-          for (const url of bareUrls(seg.text)) {
-            if (!cache[url]) {
-              const ogp = await fetchOgp(url)
-              if (ogp) { cache[url] = ogp; cacheUpdated = true }
-            }
-            const ogp = cache[url]
-            if (!ogp) continue
-
-            cards.set(url, `<LinkCard url="${escapeAttr(url)}" title="${escapeOgpValue(ogp.title)}" description="${escapeOgpValue(ogp.description)}" image="${escapeOgpValue(ogp.image)}" />`)
-            changed = true
-          }
-          return replaceBareUrls(seg.text, cards)
-        })
-      )
+        cards.set(url, `<LinkCard url="${escapeAttr(url)}" title="${escapeOgpValue(ogp.title)}" description="${escapeOgpValue(ogp.description)}" image="${escapeOgpValue(ogp.image)}" />`)
+      }
 
       if (cacheUpdated) saveCache(cache)
-      if (!changed) return null
+      if (cards.size === 0) return null
 
-      return processed.join('')
+      return replaceBareUrls(code, cards)
     },
   }
 }

@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, firstHeading, open, siteTitle, test } from "./fixtures.ts";
+import { canonicalLink, expect, firstHeading, open, publicUrl, siteTitle, test } from "./fixtures.ts";
 import { pages } from "./site.ts";
 
 // Vue は解決できないコンポーネントを、本番ビルドでは何も言わずに未知の要素として出す
@@ -58,6 +58,7 @@ for (const { path, title } of pages) {
   test(`ページの表示に問題が無い: ${decodeURIComponent(path)}`, async ({ page }) => {
     await open(page, path);
     await expect.soft(page).toHaveTitle(siteTitle(title));
+    await expect.soft(canonicalLink(page)).toHaveAttribute("href", publicUrl(path));
     await expect.soft(firstHeading(page)).toBeVisible();
     await expect.soft(firstHeading(page)).toHaveText(/[^\s\u200b]/);
     expect.soft(await unresolvedComponents(page), "登録されていないコンポーネント").toEqual([]);
@@ -72,4 +73,10 @@ test("ファビコンが読み込める", async ({ page, request }) => {
   await open(page, "/");
   const href = await page.locator('link[rel="icon"]').getAttribute("href");
   await expect(await request.get(href!)).toBeOK();
+});
+
+test("サイトマップに全ページの公開 URL だけが載る", async ({ request }) => {
+  const xml = await (await request.get("/sitemap.xml")).text();
+  const urls = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(([, url]) => url);
+  expect(urls.sort()).toEqual(pages.map(({ path }) => publicUrl(path)).sort());
 });

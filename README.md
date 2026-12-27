@@ -1,7 +1,7 @@
 # pandam-blog
 
 ブログ管理のやつです<br>
-https://pandam-blog.pages.dev で公開しています
+https://blog.pandam.dev で公開しています
 
 ## 技術スタック
 

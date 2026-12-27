@@ -12,6 +12,7 @@ describe("ogpEmbedPlugin", () => {
   const A = "https://example.com/a";
   const B = "https://example.com/b";
   const C = "https://example.com/c";
+  const D = "https://example.com/d";
   const ogp = (title: string) => ({ title, description: "", image: "" });
   const card = (url: string, title: string) => `<LinkCard url="${url}" title="${title}" description="" image="" />\n`;
 
@@ -56,7 +57,7 @@ describe("ogpEmbedPlugin", () => {
   }
 
   it("起動後に外で変えた内容を残し、並行に保存しても欠けない", async (t) => {
-    const { file, transform } = setUp(t, { [C]: ogp("old") }, { [A]: [200, "<title>a</title>"], [B]: [200, "<title>b</title>"] });
+    const { file, transform } = setUp(t, { [C]: ogp("old"), [D]: ogp("removed") }, { [A]: [200, "<title>a</title>"], [B]: [200, "<title>b</title>"] });
     writeFileSync(file, serializeOgpCache({ [C]: ogp("edited") }));
     await Promise.all([transform(A, "a.md"), transform(B, "b.md")]);
     assert.equal(readFileSync(file, "utf8"), serializeOgpCache({ [A]: ogp("a"), [B]: ogp("b"), [C]: ogp("edited") }));

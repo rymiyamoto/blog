@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { type OgpCache, serializeOgpCache } from "./ogp-cache.ts";
+import { missingUrls, type OgpCache, serializeOgpCache } from "./ogp-cache.ts";
 
 const A = "https://example.com/a";
 const B = "https://example.com/b";
@@ -23,6 +23,23 @@ describe("serializeOgpCache", () => {
       assert.deepEqual(parsed, cache);
       assert.equal(serializeOgpCache(parsed), text);
       assert.ok(text.endsWith("}\n"));
+    });
+  }
+});
+
+describe("missingUrls", () => {
+  const cases: { name: string; markdown: string; cache: OgpCache; missing: string[] }[] = [
+    { name: "URL の行が無い", markdown: "本文\n", cache: {}, missing: [] },
+    { name: "すべてある", markdown: `${A}\n\n${B}\n`, cache: { [A]: ogp("a"), [B]: ogp("b") }, missing: [] },
+    { name: "1 つ無い", markdown: `${A}\n\n${B}\n`, cache: { [A]: ogp("a") }, missing: [B] },
+    { name: "すべて無い", markdown: `${B}\n\n${A}\n`, cache: {}, missing: [B, A] },
+    { name: "同じ URL は 1 回だけ", markdown: `${A}\n\n${A}\n`, cache: {}, missing: [A] },
+    { name: "題名が空でも書いてあればよい", markdown: A, cache: { [A]: ogp("") }, missing: [] },
+    { name: "コードブロックの中は見ない", markdown: `\`\`\`\n${A}\n\`\`\`\n`, cache: {}, missing: [] },
+  ];
+  for (const { name, markdown, cache, missing } of cases) {
+    it(name, () => {
+      assert.deepEqual(missingUrls(markdown, cache), missing);
     });
   }
 });

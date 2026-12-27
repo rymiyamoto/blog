@@ -1,11 +1,20 @@
 // リポジトリの最上位で `node scripts/check-ogp-cache.ts` として動かす。
 // リンクカードにする URL がすべて ogp-cache.json にあるかを確かめる。無いと、公開のビルド中の取得に失敗したときカードが出ない。
 import { globSync, readFileSync } from "node:fs";
-import { missingUrls, type OgpCache } from "./lib/ogp-cache.ts";
+import { missingUrls, type OgpCache, readOgpCache } from "./lib/ogp-cache.ts";
 
 const CACHE_FILE = "docs/.vitepress/ogp-cache.json";
 
-const cache: OgpCache = JSON.parse(readFileSync(CACHE_FILE, "utf8"));
+function readCacheOrExit(): OgpCache {
+  try {
+    return readOgpCache(CACHE_FILE);
+  } catch (error) {
+    console.error(`::error::${error instanceof Error ? error.message : error}`);
+    process.exit(1);
+  }
+}
+
+const cache = readCacheOrExit();
 const missing = globSync("docs/**/*.md")
   .sort()
   .flatMap((file) => missingUrls(readFileSync(file, "utf8"), cache).map((url) => ({ file, url })));

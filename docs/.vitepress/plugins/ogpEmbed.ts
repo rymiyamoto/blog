@@ -1,23 +1,15 @@
 import type { Plugin } from 'vite'
-import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { bareUrls, replaceBareUrls } from '../../../scripts/lib/bare-urls.ts'
 import { decodeHtmlEntities } from '../../../scripts/lib/html-entities.ts'
 import { metaContent } from '../../../scripts/lib/meta-content.ts'
-import { type OgpCache, type OgpData, serializeOgpCache } from '../../../scripts/lib/ogp-cache.ts'
+import { addToOgpCache, type OgpCache, type OgpData, readOgpCache } from '../../../scripts/lib/ogp-cache.ts'
 
 const CACHE_FILE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../ogp-cache.json'
 )
-
-function loadCache(file: string): OgpCache {
-  try {
-    if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf-8'))
-  } catch {}
-  return {}
-}
 
 async function fetchOgp(url: string): Promise<OgpData | null> {
   try {
@@ -52,7 +44,7 @@ function escapeOgpValue(value: string) {
 }
 
 export function ogpEmbedPlugin(cacheFile = CACHE_FILE): Plugin {
-  const cache = loadCache(cacheFile)
+  const cache = readOgpCache(cacheFile)
   // 一時的に OGP を返さないページもあるので、題名の無い応答は保存せず、次のビルドで取り直す。
   const untitled: OgpCache = {}
 
@@ -63,17 +55,16 @@ export function ogpEmbedPlugin(cacheFile = CACHE_FILE): Plugin {
     async transform(code, id) {
       if (!id.endsWith('.md')) return null
 
-      let cacheUpdated = false
+      const fetched: OgpCache = {}
       const cards = new Map<string, string>()
       for (const url of bareUrls(code)) {
-        let ogp: OgpData | null = cache[url] ?? untitled[url] ?? null
+        let ogp: OgpData | null = cache[url] ?? fetched[url] ?? untitled[url] ?? null
         if (!ogp) {
           ogp = await fetchOgp(url)
           if (!ogp) continue
 
           if (ogp.title) {
-            cache[url] = ogp
-            cacheUpdated = true
+            fetched[url] = ogp
           } else {
             untitled[url] = ogp
           }
@@ -82,7 +73,10 @@ export function ogpEmbedPlugin(cacheFile = CACHE_FILE): Plugin {
         cards.set(url, `<LinkCard url="${escapeAttr(url)}" title="${escapeOgpValue(ogp.title)}" description="${escapeOgpValue(ogp.description)}" image="${escapeOgpValue(ogp.image)}" />`)
       }
 
-      if (cacheUpdated) fs.writeFileSync(cacheFile, serializeOgpCache(cache))
+      if (Object.keys(fetched).length > 0) {
+        addToOgpCache(cacheFile, fetched)
+        Object.assign(cache, fetched)
+      }
       if (cards.size === 0) return null
 
       return replaceBareUrls(code, cards)

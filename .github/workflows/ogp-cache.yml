@@ -7,8 +7,11 @@ on:
       - docs/.vitepress/ogp-cache.json
       - mise.toml
       - scripts/check-ogp-cache.ts
+      - scripts/check-renovate.ts
       - scripts/lib/ogp-cache.ts
       - scripts/lib/bare-urls.ts
+      - scripts/lib/node-version.ts
+      - scripts/lib/release-age.ts
       - .github/workflows/ogp-cache.yml
       - .github/workflows/actions.lock
   push:
@@ -18,8 +21,11 @@ on:
       - docs/.vitepress/ogp-cache.json
       - mise.toml
       - scripts/check-ogp-cache.ts
+      - scripts/check-renovate.ts
       - scripts/lib/ogp-cache.ts
       - scripts/lib/bare-urls.ts
+      - scripts/lib/node-version.ts
+      - scripts/lib/release-age.ts
       - .github/workflows/ogp-cache.yml
       - .github/workflows/actions.lock
 
@@ -44,4 +50,6 @@ jobs:
         with:
           node-version-file: mise.toml
           package-manager-cache: false
+      - name: Check Node.js version
+        run: node scripts/check-renovate.ts node-version
       - run: node scripts/check-ogp-cache.ts

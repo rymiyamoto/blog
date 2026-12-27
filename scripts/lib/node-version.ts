@@ -26,7 +26,7 @@ export function checkNodeVersion(nodeVersion: string | undefined, running: strin
 // mise はどちらも .node-version より優先する。.nvmrc は Cloudflare のビルドも読む
 const otherVersionFiles = [".nvmrc", ".tool-versions"];
 
-const tableRegex = /^\s*\[(?<table>[^[\]]+)\]\s*(?:#.*)?$/;
+const tableRegex = /^\s*(?:\[(?<table>[^[\]]+)\]|\[\[(?<table>[^[\]]+)\]\])\s*(?:#.*)?$/;
 const keyRegex = /^(?<key>[^=]+)=/;
 // nodejs と core: つきは mise での node の別名。tools だけのキーはインラインテーブルで、中を行では読めない
 const nodeKeyPathRegex = /^tools(?:$|\.(?:core:)?node(?:js)?(?:\.|$))/;

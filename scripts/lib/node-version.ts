@@ -38,7 +38,7 @@ function normalizeKey(key: string): string {
 // CI は pnpm install をせずに動かすので、TOML の解析器を使わずに行ごとのキーだけを見る
 function hasMiseNode(miseToml: string): boolean {
   let prefix = "";
-  for (const line of miseToml.split("\n")) {
+  for (const line of miseToml.split(/\r?\n/)) {
     const table = tableRegex.exec(line)?.groups?.table;
     if (table !== undefined) {
       prefix = `${normalizeKey(table)}.`;
@@ -79,13 +79,14 @@ export function checkNoOtherNodeVersion(files: {
   return { ok: true, message: "Node.js の版を書いた所は .node-version だけ" };
 }
 
+// エスケープを含む文字列は中身をそのまま比べられないので、読めないものとして落とす
 const enableToolsRegex =
-  /^\s*idiomatic_version_file_enable_tools\s*=\s*\[(?<items>[^[\]#]*)\]\s*(?:#.*)?$/;
+  /^\s*idiomatic_version_file_enable_tools\s*=\s*\[(?<items>(?:\s*(?:"[^"\\]*"|'[^']*')\s*,)*\s*(?:(?:"[^"\\]*"|'[^']*')\s*)?)\]\s*(?:#.*)?$/;
 
 // CI の setup-node は .node-version を直接読むので、手元の mise だけが読まなくなっても CI のほかの検査では気づけない
 export function checkMiseReadsNodeVersion(miseToml: string | undefined): CheckResult {
   let table = "";
-  for (const line of (miseToml ?? "").split("\n")) {
+  for (const line of (miseToml ?? "").split(/\r?\n/)) {
     const header = tableRegex.exec(line)?.groups?.table;
     if (header !== undefined) {
       table = normalizeKey(header);

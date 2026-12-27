@@ -27,6 +27,15 @@ $ pnpm dev
 
 http://localhost:5173 で開ける。
 
+## e2eテスト
+
+ビルドした結果を Playwright (Chromium、デスクトップとスマホの幅) で開き、全ページの表示・画像・リンク・検索などを確かめる。ブラウザが無ければ入れるところから 1 コマンドで走る。対象のページは `docs/` のファイルから作るので、記事を足してもテストは直さなくてよい。
+
+```sh
+$ pnpm e2e
+$ pnpm exec playwright show-report # 結果を見る
+```
+
 ## docs配下
 
 VitePressのドキュメントを配置しています。

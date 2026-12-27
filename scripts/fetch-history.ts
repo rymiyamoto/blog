@@ -1,5 +1,5 @@
 // pnpm build の最初に動かす。VitePress は最終更新の日時を git log から取るので、
-// Cloudflare Pages のような履歴 1 件の浅い clone では、全ページが最新のコミットの日時になる。
+// 履歴 1 件の浅い clone では、全ページが最新のコミットの日時になる。
 import { fetchFullHistory } from "./lib/git-history.ts";
 
 const result = fetchFullHistory({ cwd: process.cwd(), env: process.env, timeoutMs: 60_000 });

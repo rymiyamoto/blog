@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { MAX_LATEST_POSTS } from "../docs/src/constants/post.ts";
-import { canonicalLink, expect, firstHeading, open, publicUrl, siteTitle, test } from "./fixtures.ts";
+import { canonicalLink, expect, firstHeading, open, publicUrl, servedShareTags, shareTags, siteTitle, test } from "./fixtures.ts";
 import { posts, type SitePage, tagPath, tags } from "./site.ts";
 
 const latestPosts = posts.slice(0, MAX_LATEST_POSTS);
@@ -20,6 +20,7 @@ async function expectOpened(page: Page, { path, title }: Pick<SitePage, "path" |
   await expect(page).toHaveTitle(siteTitle(title));
   await expect(canonicalLink(page)).toHaveAttribute("href", publicUrl(path));
   await expect(firstHeading(page)).toBeVisible();
+  expect(await shareTags(page), "直接開いたときと同じ meta タグ").toEqual(await servedShareTags(page, path));
 }
 
 test(`トップに最新記事が新しい順に最大 ${MAX_LATEST_POSTS} 件並ぶ`, async ({ page }) => {
@@ -120,6 +121,7 @@ for (const path of ["/no-such-page", "/posts/no-such-post", "/tags/no-such-tag"]
       await open(page, path, 404);
       await expect(page.getByRole("heading", { name: "PAGE NOT FOUND" })).toBeVisible();
       await expect(canonicalLink(page)).toHaveCount(0);
+      await expect(page.locator("head meta:is([property], [name^='twitter:'])")).toHaveCount(0);
     });
   });
 }

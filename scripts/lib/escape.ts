@@ -8,14 +8,15 @@ export function escapeHtml(text: string): string {
   return text.replace(/[&<>']/g, (char) => ENTITIES[char]);
 }
 
-/** 二重引用符で囲む属性に入れる文字列にする。改行は、Markdown の空行として読まれないよう実体参照にする。 */
+/** 二重引用符で囲む属性に入れる文字列にする。改行は、Markdown の空行や、正規表現の m フラグで行の区切りとして読まれないよう実体参照にする。 */
 export function escapeAttribute(text: string): string {
   return text
     .replace(/&/g, "&amp;")
     .replace(/"/g, "&quot;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/\r\n?|\n/g, "&#10;");
+    .replace(/\r\n?|\n/g, "&#10;")
+    .replace(/[\u2028\u2029]/g, (char) => `&#${char.charCodeAt(0)};`);
 }
 
 /** 見出しやリンクの文字など、Markdown の行の途中に入れる文字列にする。 */

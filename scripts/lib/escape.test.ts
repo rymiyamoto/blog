@@ -22,6 +22,7 @@ const functions = [
       { text: `&<>"'`, escaped: "&amp;&lt;&gt;&quot;'" },
       { text: "&quot;", escaped: "&amp;quot;" },
       { text: "a\nb\r\nc\rd\n\n", escaped: "a&#10;b&#10;c&#10;d&#10;&#10;" },
+      { text: "a\u2027b\u2028c\u2029d\u202ae", escaped: "a\u2027b&#8232;c&#8233;d\u202ae" },
     ],
   },
   {

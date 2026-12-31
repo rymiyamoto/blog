@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it, type TestContext } from "node:test";
+import { ogpEmbedPlugin } from "../../docs/.vitepress/plugins/ogpEmbed.ts";
 import { xPostEmbedPlugin } from "../../docs/.vitepress/plugins/xPostEmbed.ts";
 import { decodeHtmlEntities } from "./html-entities.ts";
 import { serializeCache } from "./json-cache.ts";
@@ -72,6 +73,22 @@ describe("xPostEmbedPlugin", () => {
     assert.equal(await transform(url(20), "a.md"), null);
     assert.equal(warn.mock.callCount(), 1);
   });
+
+  const separated = "a&#8232;https://example.com/a&#x2029;b";
+  for (const { name, html } of [
+    { name: "本文", html: oembed(separated) },
+    { name: "名前", html: oembed("a").replace("&mdash; jack", `&mdash; ${separated}`) },
+  ]) {
+    it(`${name}に行の区切りの文字で挟んだ URL があっても、続くリンクカードの変換で変わらない`, async (t) => {
+      const { file, fetchMock, transform } = setUp(t, {}, () => new Response(html));
+      const embedded = await transform(url(20), "a.md");
+      assert.match(embedded!, /https:\/\/example\.com\/a/);
+
+      const toCards = ogpEmbedPlugin(`${file}.ogp`).transform as unknown as Transform;
+      assert.equal(await toCards(embedded!, "a.md"), null);
+      assert.equal(fetchMock.mock.callCount(), 1);
+    });
+  }
 
   it("Markdown のほかは変えない", async (t) => {
     const { transform } = setUp(t, { 20: post("a") }, () => new Response());

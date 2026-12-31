@@ -12,7 +12,7 @@
         <a :href="`https://x.com/${data.handle}/status/${id}`" target="_blank" rel="noopener noreferrer">{{ data.date }}</a>
       </p>
     </blockquote>
-    <div ref="frame"></div>
+    <div ref="frame" class="x-post-frame"></div>
   </div>
 </template>
 
@@ -73,10 +73,7 @@ onMounted(() => {
 })
 watch([isNear, isDark, () => props.id], embed)
 
-onBeforeUnmount(() => {
-  observer?.disconnect()
-  requested = ''
-})
+onBeforeUnmount(() => observer?.disconnect())
 </script>
 
 <style scoped>
@@ -107,5 +104,10 @@ onBeforeUnmount(() => {
   margin-top: 8px;
   font-size: 0.8rem;
   color: var(--vp-c-text-2);
+}
+
+/* 埋め込みの中は常に light なので、ページの dark と食い違うと角の外側が白く塗られる */
+.x-post-frame {
+  color-scheme: light;
 }
 </style>

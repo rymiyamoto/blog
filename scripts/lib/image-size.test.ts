@@ -20,6 +20,7 @@ describe("imageSize", () => {
     { name: "SOF15 の JPEG", hex: `ffd8 ${sof("ffcf")}`, expected: size },
     { name: "Exif でない APP1 のある JPEG", hex: `ffd8 ${XMP} ${sof("ffc0")}`, expected: size },
     { name: "Exif のある JPEG", hex: `ffd8 ${EXIF} ${sof("ffc0")}`, expected: undefined },
+    { name: "Exif で始まるコメントのある JPEG", hex: `ffd8 ${EXIF.replace("ffe1", "fffe")} ${sof("ffc0")}`, expected: size },
     { name: "SOF の無い JPEG", hex: `ffd8 ${JFIF}`, expected: undefined },
     { name: "SOF の途中で終わる JPEG", hex: "ffd8 ffc0 0011 08 0276 04", expected: undefined },
     { name: "マーカーの位置が壊れた JPEG", hex: `ffd8 00 ${sof("ffc0")}`, expected: undefined },

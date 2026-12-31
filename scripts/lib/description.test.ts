@@ -21,6 +21,7 @@ describe("postDescription", () => {
     { name: "末尾のタグのリンク", content: "本文\n\n[Q\\&A](/tags/Q%26A)&ensp;[雑記](/tags/%E9%9B%91)\n", expected: "本文" },
     { name: "空白と改行をまとめる", content: "a  b\n\n\nc\u3000d", expected: "a b c d" },
     { name: "実体参照は 1 度だけ文字に戻す", content: `"a" & <b &quot;&amp;lt;`, expected: `"a" & <b "&lt;` },
+    { name: "記号のエスケープを戻す", content: "\\<b\\> \\#a \\*b\\* \\[c\\] C:\\d", expected: "<b> a b [c] C:\\d" },
     { name: "上限 0", content: "abc", maxLength: 0, expected: "" },
     { name: "上限より 1 つ短い", content: "あいうえ", maxLength: 5, expected: "あいうえ" },
     { name: "上限ちょうど", content: "あいうえお", maxLength: 5, expected: "あいうえお" },

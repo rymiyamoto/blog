@@ -4,8 +4,14 @@ import { decodeHtmlEntities } from "./html-entities.ts";
 const URL_LINE = /^[^\S\n]*<?https?:\/\/\S+[^\S\n]*$/gim;
 const HEADING = /^ {0,3}#{1,6}[^\S\n]+(.*)$/gm;
 
-const plainText = (markdown: string) =>
-  decodeHtmlEntities(excerpt(markdown, [], Infinity)).replace(/\s+/g, " ").trim();
+// excerpt は * などの記号だけを除くので、その前の \ は先に除く。\< などは、タグと読まれないよう後で戻す
+function plainText(markdown: string): string {
+  const text = excerpt(markdown.replace(/\\([*_`#-])/g, "$1"), [], Infinity);
+  return decodeHtmlEntities(text)
+    .replace(/\\([!-/:-@[-`{-~])/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
 // 見出しでは記号をエスケープしたり装飾を付けたりするので、文字と数字だけで比べる
 const comparable = (text: string) => text.normalize("NFKC").replace(/[^\p{L}\p{N}]/gu, "").toLowerCase();

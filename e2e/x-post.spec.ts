@@ -246,13 +246,22 @@ test("ページを移っても読み込みは 1 回で、戻ればまた埋め�
   expect(loads()).toBe(1);
 });
 
-test("埋め込みを待つ間に移ったページに、前のページの埋め込みが残らない", async ({ page }) => {
-  await fakeWidgets(page);
-  await setFlag(page, "hold");
+test("スクリプトを待つ間にページを移っても、エラーにならず埋め込みも始めない", async ({ page }) => {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await page.route(WIDGETS_URL, async (route) => {
+    await released;
+    await route.fulfill({ contentType: "application/javascript", body: FAKE_WIDGETS });
+  });
+  // 開いた時点でポストが近いと、止めているスクリプトを文書の load が待って開き終わらない
+  await pushContentDown(page);
   await open(page, first.path);
+  const requested = page.waitForRequest(WIDGETS_URL);
   await xPosts(page).first().scrollIntoViewIfNeeded();
-  await page.waitForFunction(() => (window as FakeWindow).calls?.length > 0);
+  await requested;
   await moveTo(page, withoutPosts[0]);
-  await releaseNewestFirst(page);
-  await expect(embeds(page)).toHaveCount(0);
+  release();
+  await page.waitForFunction(() => window.twttr !== undefined);
+  await page.waitForLoadState("networkidle");
+  expect(await calls(page)).toEqual([]);
 });

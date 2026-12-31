@@ -26,7 +26,8 @@ describe("ogpEmbedPlugin", () => {
       const [status, html] = pages[url];
       return new Response(html, { status });
     });
-    return { file, fetchMock, transform: ogpEmbedPlugin(file).transform as unknown as Transform };
+    const plugin = ogpEmbedPlugin(file);
+    return { file, fetchMock, plugin, transform: plugin.transform as unknown as Transform };
   }
 
   // VitePress はブラウザ用とサーバー用で同じページを 2 回変換するので、2 回分の取得を数える
@@ -57,6 +58,14 @@ describe("ogpEmbedPlugin", () => {
       assert.equal(fetchMock.mock.callCount(), fetches);
     });
   }
+
+  it("ビルドの開始時に、X のポストの項目だけを消す", (t) => {
+    const POST = "https://x.com/jack/status/20";
+    const PROFILE = "https://x.com/jack";
+    const { file, plugin } = setUp(t, { [A]: ogp("a"), [POST]: ogp("X"), [PROFILE]: ogp("") }, {});
+    (plugin.buildStart as () => void)();
+    assert.equal(readFileSync(file, "utf8"), serializeCache({ [A]: ogp("a"), [PROFILE]: ogp("") }));
+  });
 
   it("起動後に外で変えた内容を残し、並行に保存しても欠けない", async (t) => {
     const { file, transform } = setUp(t, { [C]: ogp("old"), [D]: ogp("removed") }, { [A]: [200, "<title>a</title>"], [B]: [200, "<title>b</title>"] });

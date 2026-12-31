@@ -36,6 +36,7 @@ const isNear = ref(false)
 const embedded = ref(false)
 
 let requested = ''
+let latest = 0
 let observer: IntersectionObserver | undefined
 
 async function embed() {
@@ -43,22 +44,27 @@ async function embed() {
   const request = `${props.id} ${theme}`
   if (!isNear.value || request === requested) return
   requested = request
+  const turn = ++latest
 
   const twttr = await loadXWidgets()
-  if (!twttr || request !== requested || !frame.value) return
+  const target = frame.value
+  if (!twttr || turn !== latest || !target) return
 
   const holder = document.createElement('div')
-  frame.value.append(holder)
+  target.append(holder)
   const widget = await twttr.widgets
     .createTweet(props.id, holder, { theme, lang: 'ja', dnt: true })
     .catch(() => undefined)
   // 待つ間にテーマやページが変わっていたら、後から始めた方に任せる
-  if (!widget || request !== requested) {
+  if (!widget || turn !== latest) {
     holder.remove()
     return
   }
-  // 前のテーマの埋め込みは、高さが一度縮まないよう、新しい方が出てから消す
-  frame.value?.replaceChildren(holder)
+  // 前のテーマの埋め込みは、高さが一度縮まないよう、新しい方が出てから消す。
+  // holder を入れ直すと中の iframe が読み直されるので、動かさずにほかを消す
+  for (const child of [...target.children]) {
+    if (child !== holder) child.remove()
+  }
   embedded.value = true
 }
 

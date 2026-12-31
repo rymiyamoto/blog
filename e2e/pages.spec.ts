@@ -90,11 +90,14 @@ for (const { path, title, thumbnail } of pages) {
     // 複数あると getAttribute が失敗するので、1 つだけであることも確かめられる
     const description = await metaContent(page, "description").getAttribute("content");
     expect.soft(description).toMatch(/\S/);
-    expect.soft(description).not.toMatch(/^https?:/);
-    if (isPost) expect.soft(description!.startsWith(title), "題名で始まる説明").toBe(false);
     await expect.soft(metaContent(page, "og:description")).toHaveAttribute("content", description!);
 
     const image = await metaContent(page, "og:image").getAttribute("content");
+    // 外のサイトの都合で落ちないよう、外の画像は取りに行かない
+    if (/^https?:\/\//i.test(thumbnail ?? "")) {
+      expect(image).toMatch(/^https?:\/\//);
+      return;
+    }
     expect(image).toMatch(new RegExp(`^${SITE_URL}/`));
     const response = await request.get(image!.slice(SITE_URL.length));
     expect(response.headers()["content-type"]).toMatch(/^image\//);

@@ -4,6 +4,7 @@ import PostCard from '@/components/Post/PostCard.vue'
 import SNSLinks from '@/components/About/SNSLinks.vue'
 import Profile from '@/components/About/Profile.vue'
 import LinkCard from '@/components/Post/LinkCard.vue'
+import XPost from '@/components/Post/XPost.vue'
 
 export default {
   ...DefaultTheme,
@@ -13,5 +14,6 @@ export default {
     app.component('SNSLinks', SNSLinks)
     app.component('Profile', Profile)
     app.component('LinkCard', LinkCard)
+    app.component('XPost', XPost)
   }
 }

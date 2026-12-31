@@ -3,6 +3,7 @@ import { SITE_URL } from "../scripts/lib/site-url.ts";
 
 type Fixtures = {
   missingPath: string | undefined;
+  blockedUrl: string | undefined;
   isolated: void;
   noErrors: void;
 };
@@ -21,6 +22,7 @@ const isOnlyInLinkCards = (request: Request) =>
 
 export const test = base.extend<Fixtures>({
   missingPath: [undefined, { option: true }],
+  blockedUrl: [undefined, { option: true }],
 
   // 外のサイトの都合で落ちないよう、外部への通信とリンクカードの画像は空の応答に差し替える。
   // リンクカードの画像は、リンク先の og:image が相対パスだとこのサイトへの通信になる。
@@ -49,7 +51,7 @@ export const test = base.extend<Fixtures>({
   ],
 
   noErrors: [
-    async ({ page, baseURL, missingPath }, use) => {
+    async ({ page, baseURL, missingPath, blockedUrl }, use) => {
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(`${error.stack ?? error}`));
       page.on("console", (message) => {
@@ -58,11 +60,13 @@ export const test = base.extend<Fixtures>({
         }
       });
       await use();
-      const allowed =
+      const allowed = [
         missingPath &&
-        `Failed to load resource: the server responded with a status of 404 (Not Found) (${new URL(missingPath, baseURL)})`;
+          `Failed to load resource: the server responded with a status of 404 (Not Found) (${new URL(missingPath, baseURL)})`,
+        blockedUrl && `Failed to load resource: net::ERR_FAILED (${blockedUrl})`,
+      ];
       expect(
-        errors.filter((error) => error !== allowed),
+        errors.filter((error) => !allowed.includes(error)),
         "ページとコンソールのエラー",
       ).toEqual([]);
     },

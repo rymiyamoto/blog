@@ -17,7 +17,7 @@ export function thumbnailProblem(thumbnail: unknown, publicDir: string): string 
   if (!thumbnail || isExternal(String(thumbnail)) || publicFile(String(thumbnail), publicDir)) {
     return undefined;
   }
-  return `thumbnail「${thumbnail}」のファイルがありません。docs/public からのパスを / から書いてください (例: /images/thumbnail.png)`;
+  return `thumbnail「${thumbnail}」のファイルがありません。docs/public からのパスを / から書いてください (例: /images/YYYYMMDD/ogp.png)。画像が無ければ thumbnail の行を消してください`;
 }
 
 /** thumbnail が無いか使えないときは、サイト共通の画像 (fallback) にする。 */

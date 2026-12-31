@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { getDocsPath } from '@/utils/paths';
+import { POST_TEMPLATE } from '../../../scripts/lib/post-template';
 
 function createPage(fileName: string): void {
   if (!fileName) {
@@ -13,23 +14,12 @@ function createPage(fileName: string): void {
     fs.mkdirSync(postsDir, { recursive: true });
   }
 
-  const template = `---
-title: ブログタイトル
-tags:
-  - つけたいタグ
-  - 複数おk
-thumbnail: /images/thumbnail.png
----
-## 記事タイトル
-あとはお好きに書く
-`;
-
   const filePath = path.join(postsDir, `${fileName}.md`);
   if (fs.existsSync(filePath)) {
     console.error('同名のファイルが既に存在します');
     process.exit(1);
   }
-  fs.writeFileSync(filePath, template, 'utf8');
+  fs.writeFileSync(filePath, POST_TEMPLATE, 'utf8');
   console.log(`作成しました: ${filePath}`);
 }
 

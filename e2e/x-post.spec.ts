@@ -6,7 +6,7 @@ import { pages, type SitePage } from "./site.ts";
 const WIDGETS_URL = "https://platform.twitter.com/widgets.js";
 
 type Call = { id: string; theme: string; lang: string; dnt: boolean };
-type FakeWindow = typeof window & { calls: Call[]; hold: boolean; release: () => void };
+type FakeWindow = typeof window & { calls: Call[]; hold: boolean; releases: (() => void)[] };
 
 const postIds = (markdown: string) => [...xPostUrls(markdown).keys()];
 const withPosts = pages.filter(({ markdown }) => postIds(markdown).length > 0);
@@ -15,14 +15,13 @@ const [first, second] = withPosts;
 
 const FAKE_WIDGETS = `
   window.calls = [];
-  window.release = () => {};
-  const released = new Promise((resolve) => { window.release = resolve; });
+  window.releases = [];
   window.twttr = {
     ready: (callback) => callback(window.twttr),
     widgets: {
       async createTweet(id, target, options) {
         window.calls.push({ id, ...options });
-        if (window.hold) await released;
+        if (window.hold) await new Promise((resolve) => window.releases.push(resolve));
         if (window.gone) return undefined;
         const widget = document.createElement("div");
         widget.className = "fake-tweet";
@@ -80,6 +79,15 @@ async function moveTo(page: Page, { path, title, markdown }: SitePage): Promise<
   await expect(page).toHaveTitle(siteTitle(title));
   await expect(xPosts(page)).toHaveCount(postIds(markdown).length);
 }
+
+/** 止めていた埋め込みを、後から始めたものから順に終わらせる。 */
+const releaseNewestFirst = (page: Page) =>
+  page.evaluate(async () => {
+    for (const release of (window as FakeWindow).releases.reverse()) {
+      release();
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+  });
 
 const toggleTheme = (page: Page) =>
   page.evaluate(() => document.querySelector<HTMLElement>(".VPSwitchAppearance")!.click());
@@ -182,8 +190,11 @@ test("埋め込みを待つ間にテーマを変えても、変えた後の 1 �
   await xPosts(page).first().scrollIntoViewIfNeeded();
   await page.waitForFunction(() => (window as FakeWindow).calls?.length > 0);
   await toggleTheme(page);
-  await expect.poll(async () => (await calls(page)).at(-1)?.theme).toBe("dark");
-  await page.evaluate(() => (window as FakeWindow).release());
+  const [firstId] = postIds(first.markdown);
+  await expect
+    .poll(async () => (await calls(page)).filter(({ id }) => id === firstId).map(({ theme }) => theme))
+    .toEqual(["light", "dark"]);
+  await releaseNewestFirst(page);
   const embed = xPosts(page).first().locator(".fake-tweet");
   await expect(embed).toHaveCount(1);
   await expect(embed).toHaveAttribute("data-theme", "dark");
@@ -209,6 +220,6 @@ test("埋め込みを待つ間に移ったページに、前のページの埋�
   await xPosts(page).first().scrollIntoViewIfNeeded();
   await page.waitForFunction(() => (window as FakeWindow).calls?.length > 0);
   await moveTo(page, withoutPosts[0]);
-  await page.evaluate(() => (window as FakeWindow).release());
+  await releaseNewestFirst(page);
   await expect(embeds(page)).toHaveCount(0);
 });

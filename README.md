@@ -61,6 +61,9 @@ docs
 |tags|記事に付けたいタグ、複数指定可能|[web開発, 雑記]|
 |thumbnail|記事のサムネイル画像、`docs/public/images/` 配下に配置した画像を指定する|/images/thumbnail.png|
 
+`thumbnail` は SNS に URL を貼ったときのカードの画像にもなる。推奨は 1200x630 px。無ければサイト共通のアイコンになり、書いたファイルが無いとビルドが止まる。<br>
+カードの説明は本文の冒頭から作る。変えたいときは `description` を書く。
+
 コマンド
 
 ```sh

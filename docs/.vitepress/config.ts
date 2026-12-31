@@ -1,10 +1,22 @@
 import { defineConfig } from 'vitepress'
+import fs from 'fs'
 import path from 'path'
+import matter from 'gray-matter'
+import { DUMMY_THUMBNAIL } from '../src/constants/post.ts'
 import { getAllTags } from '../src/utils/tags.ts'
 import { ogpEmbedPlugin } from './plugins/ogpEmbed.ts'
 import { xPostEmbedPlugin } from './plugins/xPostEmbed.ts'
+import { postDescription } from '../../scripts/lib/description.ts'
 import { escapeHtml } from '../../scripts/lib/escape.ts'
 import { canonicalUrl, publicUrl, SITE_URL } from '../../scripts/lib/site-url.ts'
+import { socialImage, thumbnailProblem } from '../../scripts/lib/social-image.ts'
+import { rewriteMetaContents, socialMeta } from '../../scripts/lib/social-meta.ts'
+
+const SITE_TITLE = 'パンダムの徒然なる日記'
+const SITE_DESCRIPTION = 'エンジニアチックなことや、ただ趣味やオタクなことを何でも雑に書くブログです'
+const MAX_META_DESCRIPTION_LENGTH = 120
+const docsDir = path.resolve(import.meta.dirname, '..')
+const publicDir = path.join(docsDir, 'public')
 
 const tagItems = getAllTags().map(tag => ({
   // VitePress はサイドバーの文字を v-html で出す
@@ -12,11 +24,29 @@ const tagItems = getAllTags().map(tag => ({
   link: `/tags/${tag}`
 }))
 
+const isPost = (relativePath: string) => relativePath.startsWith('posts/')
+
+function pageDescription(relativePath: string, title: string, written: unknown): string {
+  const text = String(written ?? '').trim()
+  if (text !== '') {
+    return text
+  }
+  const tag = relativePath.match(/^tags\/(.+)\.md$/)?.[1]
+  if (tag !== undefined) {
+    return `タグ「${tag}」が付いた記事の一覧です`
+  }
+  if (!isPost(relativePath)) {
+    return SITE_DESCRIPTION
+  }
+  const { content } = matter(fs.readFileSync(path.join(docsDir, relativePath), 'utf-8'))
+  return postDescription(content, title, MAX_META_DESCRIPTION_LENGTH) || SITE_DESCRIPTION
+}
+
 export default defineConfig({
   lang: 'ja',
-  title: 'パンダムの徒然なる日記',
-  titleTemplate: ':title - パンダムの徒然なる日記',
-  description: 'エンジニアチックなことや、ただ趣味やオタクなことを何でも雑に書くブログです',
+  title: SITE_TITLE,
+  titleTemplate: `:title - ${SITE_TITLE}`,
+  description: SITE_DESCRIPTION,
   head: [
     [
       'link',
@@ -46,7 +76,7 @@ export default defineConfig({
     ],
     sidebar: [
       {
-        text: 'エンジニアチックなことや、ただ趣味やオタクなことを何でも雑に書くブログです'
+        text: SITE_DESCRIPTION
       },
       {
         text: 'タグ',
@@ -75,19 +105,44 @@ export default defineConfig({
         return url === undefined ? [] : [{ url }]
       }),
   },
-  transformPageData({ relativePath, frontmatter }) {
-    const canonical = canonicalUrl(relativePath)
-    return {
-      // VitePress は題名を Markdown として読み、<T> などをタグとみなして落とす
-      ...(typeof frontmatter.title === 'string' && { title: frontmatter.title }),
-      // transformHead で足すと、サイト内のリンクで移ったときに前のページの値が残る
-      ...(canonical !== undefined && {
-        frontmatter: {
-          ...frontmatter,
-          head: [...(frontmatter.head ?? []), ['link', { rel: 'canonical', href: canonical }]],
-        },
-      }),
+  transformPageData({ relativePath, frontmatter, title: inferredTitle, description: writtenDescription }) {
+    const url = canonicalUrl(relativePath)
+    // VitePress は題名を Markdown として読み、<T> などをタグとみなして落とす
+    const title = typeof frontmatter.title === 'string' ? frontmatter.title : inferredTitle
+    if (url === undefined) {
+      return { title }
     }
+    const description = pageDescription(relativePath, title, writtenDescription)
+    const meta = socialMeta({
+      title: relativePath === 'index.md' ? SITE_TITLE : title || SITE_TITLE,
+      description,
+      url,
+      siteName: SITE_TITLE,
+      image: socialImage(frontmatter.thumbnail, DUMMY_THUMBNAIL, publicDir),
+      ...(isPost(relativePath) && { article: { date: frontmatter.date } }),
+    })
+    return {
+      title,
+      description,
+      // transformHead で足すと、サイト内のリンクで移ったときに前のページの値が残る
+      frontmatter: {
+        ...frontmatter,
+        head: [...meta, ...(frontmatter.head ?? []), ['link', { rel: 'canonical', href: url }]],
+      },
+    }
+  },
+  // 書きかけの記事も pnpm dev で開けるよう、ビルドでだけ呼ばれるここで止める
+  transformHead({ page, pageData }) {
+    const problem = thumbnailProblem(pageData.frontmatter.thumbnail, publicDir)
+    if (problem !== undefined) {
+      throw new Error(`docs/${page} の ${problem}`)
+    }
+  },
+  transformHtml(html, _id, { head, description }) {
+    const contents = head.flatMap(([, { name, property, content }]): [string, string][] =>
+      content === undefined ? [] : [[property ?? name, content]]
+    )
+    return rewriteMetaContents(html, new Map([...contents, ['description', description]]))
   },
   vite: {
     resolve: {

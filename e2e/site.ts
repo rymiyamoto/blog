@@ -4,7 +4,7 @@ import matter from "gray-matter";
 
 const docsDir = resolve(import.meta.dirname, "../docs");
 
-export type SitePage = { path: string; title: string; tags: string[]; markdown: string };
+export type SitePage = { path: string; title: string; tags: string[]; thumbnail?: string; markdown: string };
 
 const urlPath = (file: string) =>
   `/${file
@@ -24,6 +24,7 @@ function loadPage(file: string): SitePage {
     path: urlPath(file),
     title: String(title),
     tags: (data.tags ?? []).map(String),
+    thumbnail: data.thumbnail,
     markdown: content,
   };
 }

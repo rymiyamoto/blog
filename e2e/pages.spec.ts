@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
-import { canonicalLink, expect, firstHeading, open, publicUrl, siteTitle, test } from "./fixtures.ts";
+import { SITE_URL } from "../scripts/lib/site-url.ts";
+import { canonicalLink, expect, firstHeading, metaContent, open, publicUrl, siteTitle, test } from "./fixtures.ts";
 import { pages } from "./site.ts";
 
 // Vue は解決できないコンポーネントを、本番ビルドでは何も言わずに未知の要素として出す
@@ -65,6 +66,41 @@ for (const { path, title } of pages) {
     expect.soft(await brokenImages(page), "読み込めないサイト内の画像").toEqual([]);
     expect.soft(await brokenLinks(page), "切れているサイト内のリンク").toEqual([]);
     expect.soft(await overflowWidth(page), "横にはみ出した幅 (px)").toBe(0);
+  });
+}
+
+for (const { path, title, thumbnail } of pages) {
+  test(`SNS のカード用のタグがそろっている: ${decodeURIComponent(path)}`, async ({ page, request }) => {
+    await open(page, path);
+    const isPost = path.startsWith("/posts/");
+    const expected = {
+      "og:title": path === "/" ? "パンダムの徒然なる日記" : title,
+      "og:url": publicUrl(path),
+      "og:site_name": "パンダムの徒然なる日記",
+      "og:locale": "ja_JP",
+      "og:type": isPost ? "article" : "website",
+      "twitter:card": thumbnail ? "summary_large_image" : "summary",
+      ...(isPost && { "article:published_time": path.slice("/posts/".length) }),
+    };
+    for (const [key, content] of Object.entries(expected)) {
+      await expect.soft(metaContent(page, key)).toHaveAttribute("content", content);
+    }
+    await expect.soft(metaContent(page, "article:published_time")).toHaveCount(isPost ? 1 : 0);
+
+    // 複数あると getAttribute が失敗するので、1 つだけであることも確かめられる
+    const description = await metaContent(page, "description").getAttribute("content");
+    expect.soft(description).toMatch(/\S/);
+    await expect.soft(metaContent(page, "og:description")).toHaveAttribute("content", description!);
+
+    const image = await metaContent(page, "og:image").getAttribute("content");
+    // 外のサイトの都合で落ちないよう、外の画像は取りに行かない
+    if (/^https?:\/\//i.test(thumbnail ?? "")) {
+      expect(image).toMatch(/^https?:\/\//);
+      return;
+    }
+    expect(image).toMatch(new RegExp(`^${SITE_URL}/`));
+    const response = await request.get(image!.slice(SITE_URL.length));
+    expect(response.headers()["content-type"]).toMatch(/^image\//);
   });
 }
 

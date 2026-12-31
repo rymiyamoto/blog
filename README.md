@@ -59,7 +59,10 @@ docs
 |---|---|---|
 |title|記事のタイトル|ブログ爆誕|
 |tags|記事に付けたいタグ、複数指定可能|[web開発, 雑記]|
-|thumbnail|記事のサムネイル画像、`docs/public/images/` 配下に配置した画像を指定する|/images/thumbnail.png|
+|thumbnail|記事のサムネイル画像、`docs/public/images/` 配下に配置した画像を指定する。画像が無ければ行ごと書かない|/images/20261231/ogp.png|
+
+`thumbnail` は SNS に URL を貼ったときのカードの画像にもなる。推奨は 1200x630 px。`pnpm new` のひな形には入っていないので、付けるときに `thumbnail: /images/YYYYMMDD/ogp.png` の形で足す。書いたファイルが無いとビルドが止まる。行が無ければサイト共通のアイコンになる。<br>
+カードの説明は本文の冒頭から作る。変えたいときは `description` を書く。
 
 コマンド
 

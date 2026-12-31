@@ -82,6 +82,26 @@ export const canonicalLink = (page: Page) => page.locator('link[rel="canonical"]
 
 export const publicUrl = (path: string) => `${SITE_URL}${path}`;
 
+const SHARE_TAGS = 'head meta:is([name="description"], [name^="twitter:"], [property])';
+
+/** 今のページの、description と SNS のカード用の meta タグ。 */
+export const shareTags = (page: Page) =>
+  page.locator(SHARE_TAGS).evaluateAll((elements) => elements.map((el) => el.outerHTML).sort());
+
+/** 配信される HTML に書かれている、description と SNS のカード用の meta タグ。 */
+export const servedShareTags = (page: Page, path: string) =>
+  page.evaluate(
+    async ([url, selector]) => {
+      const html = await (await fetch(url)).text();
+      const served = new DOMParser().parseFromString(html, "text/html");
+      return [...served.querySelectorAll(selector)].map((el) => el.outerHTML).sort();
+    },
+    [path, SHARE_TAGS],
+  );
+
+export const metaContent = (page: Page, key: string) =>
+  page.locator(`head meta:is([name="${key}"], [property="${key}"])`);
+
 export async function open(page: Page, path: string, status = 200): Promise<void> {
   const response = await page.goto(path);
   expect(response?.status(), path).toBe(status);

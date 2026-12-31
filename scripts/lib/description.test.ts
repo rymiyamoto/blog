@@ -13,6 +13,7 @@ describe("postDescription", () => {
     { name: "題名と同じ段落は残す", content: "題名\n\n本文", expected: "題名 本文" },
     { name: "見出しでない # は残す", content: "#題名\n本文", expected: "題名 本文" },
     { name: "見出しは 6 段まで", content: "###### 題名\n本文", expected: "本文" },
+    { name: "7 段は見出しではない", content: "####### 題名\n本文", expected: "題名 本文" },
     { name: "見出しのエスケープと装飾", content: "## **Q\\&A** `Array<T>` &amp; ＡＢ ##\n本文", title: "Q&A Array<T> & AB", expected: "本文" },
     { name: "見出しのリンク", content: "## [題名](/a)\n本文", expected: "本文" },
     { name: "CRLF", content: "## 題名\r\n\r\nhttps://example.com\r\n本文\r\n", expected: "本文" },

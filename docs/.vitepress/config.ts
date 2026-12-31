@@ -2,6 +2,7 @@ import { defineConfig } from 'vitepress'
 import path from 'path'
 import { getAllTags } from '../src/utils/tags.ts'
 import { ogpEmbedPlugin } from './plugins/ogpEmbed.ts'
+import { xPostEmbedPlugin } from './plugins/xPostEmbed.ts'
 import { escapeHtml } from '../../scripts/lib/escape.ts'
 import { canonicalUrl, publicUrl, SITE_URL } from '../../scripts/lib/site-url.ts'
 
@@ -94,6 +95,6 @@ export default defineConfig({
         '@': path.resolve(import.meta.dirname, '../src'),
       },
     },
-    plugins: [ogpEmbedPlugin()],
+    plugins: [xPostEmbedPlugin(), ogpEmbedPlugin()],
   },
 })

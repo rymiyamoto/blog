@@ -8,12 +8,16 @@ on:
     paths:
       - docs/**/*.md
       - docs/.vitepress/ogp-cache.json
+      - docs/.vitepress/x-posts.json
       - .node-version
       - mise.toml
       - scripts/check-ogp-cache.ts
       - scripts/check-renovate.ts
       - scripts/lib/ogp-cache.ts
       - scripts/lib/bare-urls.ts
+      - scripts/lib/html-entities.ts
+      - scripts/lib/json-cache.ts
+      - scripts/lib/x-post.ts
       - scripts/lib/node-version.ts
       - scripts/lib/release-age.ts
       - .github/workflows/ogp-cache.yml

@@ -1,10 +1,12 @@
 import type { Plugin } from 'vite'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
-import { bareUrls, replaceBareUrls } from '../../../scripts/lib/bare-urls.ts'
+import { replaceBareUrls } from '../../../scripts/lib/bare-urls.ts'
+import { escapeAttribute } from '../../../scripts/lib/escape.ts'
 import { decodeHtmlEntities } from '../../../scripts/lib/html-entities.ts'
+import { addToCache, readCache } from '../../../scripts/lib/json-cache.ts'
 import { metaContent } from '../../../scripts/lib/meta-content.ts'
-import { addToOgpCache, type OgpCache, type OgpData, readOgpCache } from '../../../scripts/lib/ogp-cache.ts'
+import { linkCardUrls, type OgpCache, type OgpData, removeUnusedXPosts } from '../../../scripts/lib/ogp-cache.ts'
 
 const CACHE_FILE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -30,21 +32,12 @@ async function fetchOgp(url: string): Promise<OgpData | null> {
   }
 }
 
-function escapeAttr(s: string) {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/"/g, '&quot;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/\r\n?|\n/g, '&#10;')
-}
-
 function escapeOgpValue(value: string) {
-  return escapeAttr(decodeHtmlEntities(value))
+  return escapeAttribute(decodeHtmlEntities(value))
 }
 
 export function ogpEmbedPlugin(cacheFile = CACHE_FILE): Plugin {
-  const cache = readOgpCache(cacheFile)
+  const cache: OgpCache = readCache(cacheFile)
   // 一時的に OGP を返さないページもあるので、題名の無い応答は保存せず、次のビルドで取り直す。
   const untitled: OgpCache = {}
 
@@ -52,12 +45,16 @@ export function ogpEmbedPlugin(cacheFile = CACHE_FILE): Plugin {
     name: 'vitepress-ogp-embed',
     enforce: 'pre',
 
+    buildStart() {
+      removeUnusedXPosts(cacheFile)
+    },
+
     async transform(code, id) {
       if (!id.endsWith('.md')) return null
 
       const fetched: OgpCache = {}
       const cards = new Map<string, string>()
-      for (const url of bareUrls(code)) {
+      for (const url of linkCardUrls(code)) {
         let ogp: OgpData | null = cache[url] ?? fetched[url] ?? untitled[url] ?? null
         if (!ogp) {
           ogp = await fetchOgp(url)
@@ -70,11 +67,11 @@ export function ogpEmbedPlugin(cacheFile = CACHE_FILE): Plugin {
           }
         }
 
-        cards.set(url, `<LinkCard url="${escapeAttr(url)}" title="${escapeOgpValue(ogp.title)}" description="${escapeOgpValue(ogp.description)}" image="${escapeOgpValue(ogp.image)}" />`)
+        cards.set(url, `<LinkCard url="${escapeAttribute(url)}" title="${escapeOgpValue(ogp.title)}" description="${escapeOgpValue(ogp.description)}" image="${escapeOgpValue(ogp.image)}" />`)
       }
 
       if (Object.keys(fetched).length > 0) {
-        addToOgpCache(cacheFile, fetched)
+        addToCache(cacheFile, fetched)
         Object.assign(cache, fetched)
       }
       if (cards.size === 0) return null

@@ -5,3 +5,7 @@ allowBuilds:
   esbuild: true
   # バイナリは optionalDependencies で入るので、なくても動く
   workerd: false
+
+overrides:
+  # miniflare が ws を 8.23.1 に固定していて、DoS の脆弱性が残る。miniflare が上げたら消す
+  miniflare>ws: ^8.23.4

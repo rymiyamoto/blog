@@ -42,7 +42,6 @@ VitePressのドキュメントを配置しています。
 
 ```sh
 docs
-|-- about.md # Aboutページ
 |-- index.md # トップページ
 |-- posts    # 記事一覧ページ
 |-- public   # 静的ファイルを配置する場所

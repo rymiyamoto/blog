@@ -57,6 +57,15 @@ for (const tag of tags) {
   });
 }
 
+test("メニューの About から、同じタブで自己紹介のサイトへ移る", async ({ page, isMobile }) => {
+  await open(page, "/");
+  if (isMobile) {
+    await page.locator("button.VPNavBarHamburger").click();
+  }
+  await page.getByRole("link", { name: "About", exact: true }).click();
+  await expect(page).toHaveURL("https://pandam.dev/");
+});
+
 const nextLink = (page: Page) => page.getByRole("link", { name: "Next page" });
 const previousLink = (page: Page) => page.getByRole("link", { name: "Previous page" });
 

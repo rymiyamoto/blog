@@ -70,8 +70,9 @@ export default defineConfig({
     nav: [
       {
         text: 'About',
-        link: '/about',
+        link: 'https://pandam.dev/',
         target: '_self',
+        noIcon: true,
       },
     ],
     sidebar: [

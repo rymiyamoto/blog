@@ -1,0 +1,5 @@
+# 自己紹介は pandam.dev に移した
+# 末尾の / と .html は別のパスとして扱われるので、それぞれ書く
+/about https://pandam.dev/ 301
+/about/ https://pandam.dev/ 301
+/about.html https://pandam.dev/ 301

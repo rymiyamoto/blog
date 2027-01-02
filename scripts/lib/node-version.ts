@@ -3,8 +3,8 @@ import type { CheckResult } from "./release-age.ts";
 // CRLF は mise と setup-node では読めるが、Cloudflare のビルドで読めるか分からないので落とす
 const exactVersionRegex = /^(?<version>\d+\.\d+\.\d+)\n?$/;
 
-// setup-node は範囲や latest なら幅のある版を入れ、空ならランナー付属の Node.js のまま進むので、
-// 書いてある版と動いている版が同じかを確かめる。
+// setup-node は範囲や latest ならその条件に合うバージョンを入れ、空ならランナー付属の Node.js のまま進むので、
+// 書いてあるバージョンと動いているバージョンが同じかを確かめる。
 export function checkNodeVersion(nodeVersion: string | undefined, running: string): CheckResult {
   if (nodeVersion === undefined) {
     return { ok: false, message: ".node-version が無い" };
@@ -18,7 +18,7 @@ export function checkNodeVersion(nodeVersion: string | undefined, running: strin
   }
   const detail = `.node-version の ${version}、動いている Node.js ${running}`;
   if (version !== running) {
-    return { ok: false, message: `版が違う: ${detail}` };
+    return { ok: false, message: `バージョンが違う: ${detail}` };
   }
   return { ok: true, message: `一致: ${detail}` };
 }
@@ -73,10 +73,10 @@ export function checkNoOtherNodeVersion(files: {
   if (found.length > 0) {
     return {
       ok: false,
-      message: `Node.js の版は .node-version だけに書く。次を消す: ${found.join("、")}`,
+      message: `Node.js のバージョンは .node-version だけに書く。次を消す: ${found.join("、")}`,
     };
   }
-  return { ok: true, message: "Node.js の版を書いた所は .node-version だけ" };
+  return { ok: true, message: "Node.js のバージョンを書いた所は .node-version だけ" };
 }
 
 // エスケープを含む文字列は中身をそのまま比べられないので、読めないものとして落とす

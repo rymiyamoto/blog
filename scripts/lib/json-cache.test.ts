@@ -60,7 +60,7 @@ describe("readCache と addToCache", () => {
 
   const broken: { name: string; text: string }[] = [
     { name: "空のファイル", text: "" },
-    { name: "衝突の印", text: `{\n<<<<<<< HEAD\n"${A}":${item}\n=======\n"${B}":${item}\n>>>>>>> b\n}\n` },
+    { name: "コンフリクトマーカー", text: `{\n<<<<<<< HEAD\n"${A}":${item}\n=======\n"${B}":${item}\n>>>>>>> b\n}\n` },
     { name: "末尾のカンマ", text: `{"${A}":${item},}` },
     { name: "途中で切れている", text: `{"${A}":${item}` },
   ];

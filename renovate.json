@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "rymiyamoto/pandam-slide に揃えた設定。npm パッケージ・pnpm (package.json の packageManager)・Node.js (.node-version。mise・CI・Cloudflare の Workers Builds もここから読む) を Renovate が更新し、GitHub Actions (uses: と actions.lock) は Dependabot が更新する (.github/dependabot.yml)。PR では更新後の Node.js での Workers Builds のビルドと、同じ版でビルドして表示と画面の動きを確かめる e2e (e2e.yml) のほか、package.json や .node-version などが変わるときは設定と版の検査 (renovate-checks.yml) が走る。e2e は見た目の崩れまでは比べないので automerge はしない。脆弱性の更新も pnpm-workspace.yaml の minimumReleaseAge (2 日) と同じだけ待つ。待たないと pnpm が新しすぎる版を拒んで lockfile を作れない。",
+  "description": "rymiyamoto/pandam-slide に揃えた設定。npm パッケージ・pnpm (package.json の packageManager)・Node.js (.node-version。mise・CI・Cloudflare の Workers Builds もここから読む) を Renovate が更新し、GitHub Actions (uses: と actions.lock) は Dependabot が更新する (.github/dependabot.yml)。PR では更新後の Node.js での Workers Builds のビルドと、同じバージョンでビルドして表示と画面の動きを確かめる e2e (e2e.yml) のほか、package.json や .node-version などが変わるときは設定とバージョンの検査 (renovate-checks.yml) が走る。e2e は見た目の崩れまでは比べないので automerge はしない。脆弱性の更新も pnpm-workspace.yaml の minimumReleaseAge (2 日) と同じだけ待つ。待たないと pnpm が新しすぎるバージョンを拒んで lockfile を作れない。",
   "extends": ["config:recommended", ":semanticCommits", ":semanticCommitTypeAll(chore)"],
   "timezone": "Asia/Tokyo",
   "schedule": ["* 0-12 * * 1"],
@@ -17,7 +17,7 @@
     "schedule": ["at any time"]
   },
   "lockFileMaintenance": {
-    "description": "Renovate の脆弱性の更新は package.json に書いた依存だけを上げ、lockfile にだけある子依存は上げないので、lockfile を作り直して範囲内の新しい版 (直った版) に上げる。既定の before 4am on monday ではなく、ほかの更新と同じ月曜 0〜12 時の枠で作る。作り直しには版の公開日が無く、全体の 7 日待ちのままでは renovate/stability-days の検査が保留のまま残るので待たない。新しすぎる版は pnpm-workspace.yaml の minimumReleaseAge で pnpm が拒む。rymiyamoto/pandam-slide と同じくこのブロックに書き、待たない設定が消えていないかを scripts/check-renovate.ts release-age で確かめる。",
+    "description": "Renovate の脆弱性の更新は package.json に書いた依存だけを上げ、lockfile にだけある子依存は上げないので、lockfile を作り直して範囲内の新しいバージョン (修正版) に上げる。既定の before 4am on monday ではなく、ほかの更新と同じ月曜 0〜12 時の枠で作る。作り直しにはバージョンの公開日が無く、全体の 7 日待ちのままでは renovate/stability-days の検査が保留のまま残るので待たない。新しすぎるバージョンは pnpm-workspace.yaml の minimumReleaseAge で pnpm が拒む。rymiyamoto/pandam-slide と同じくこのブロックに書き、待たない設定が消えていないかを scripts/check-renovate.ts release-age で確かめる。",
     "enabled": true,
     "minimumReleaseAge": null,
     "schedule": ["* 0-12 * * 1"]

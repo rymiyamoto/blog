@@ -16,7 +16,7 @@ export function readCache<T>(file: string): Record<string, T> {
     }
     const reason = error instanceof Error ? error.message : String(error);
     throw new Error(
-      `${file} を読めません。衝突の印や余分なカンマなど JSON として崩れた所を直すか、git でコミット済みの内容に戻してください: ${reason}`,
+      `${file} を読めません。コンフリクトマーカーや余分なカンマなど JSON として崩れた所を直すか、git でコミット済みの内容に戻してください: ${reason}`,
       { cause: error },
     );
   }

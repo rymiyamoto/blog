@@ -9,7 +9,7 @@ import {
 describe("checkNodeVersion", () => {
   const RUNNING = "26.12.1";
   const same = /^一致/;
-  const differs = /^版が違う/;
+  const differs = /^バージョンが違う/;
   const unreadable = /x\.y\.z の 1 行 \(改行は LF\) として読めない/;
   const cases: { name: string; content?: string; running?: string; message: RegExp }[] = [
     { name: "x.y.z と改行", content: "26.12.1\n", message: same },
@@ -67,33 +67,33 @@ describe("checkNoOtherNodeVersion", () => {
   }[] = [
     { name: "どこにも無い" },
     { name: "空の mise.toml", miseToml: "" },
-    { name: "ほかの道具だけ", miseToml: tools('go = "1.27.5"') },
+    { name: "ほかのツールだけ", miseToml: tools('go = "1.27.5"') },
     {
       name: "名前の一部が node",
       miseToml: tools('node-build = "1"\nnodejs_x = "1"\n"npm:node" = "1"\nxnode = "1"'),
     },
-    { name: "名前の一部が node の表", miseToml: '[tools.node-build]\nversion = "1"\n' },
+    { name: "名前の一部が node のテーブル", miseToml: '[tools.node-build]\nversion = "1"\n' },
     { name: "名前の一部が node の [[ ]]", miseToml: '[[tools.nodejs-x]]\nversion = "1"\n' },
-    { name: "ほかの表の [[ ]] の node", miseToml: '[tools]\n[[env.node]]\nnode = "1"\n' },
+    { name: "ほかのテーブルの [[ ]] の node", miseToml: '[tools]\n[[env.node]]\nnode = "1"\n' },
     { name: "コメントの node", miseToml: tools('# node = "1"\n# [tools.node]\ngo = "1" # node = "1"') },
-    { name: "ほかの表の node", miseToml: `${tools('go = "1"')}[env]\nnode = "1"\n[settings.node]\n` },
-    { name: "[tools] で終わるほかの表の node", miseToml: '[env.tools]\nnode = "1"\n' },
-    { name: "表の外の node", miseToml: 'node = "1"\n[tools]\n' },
+    { name: "ほかのテーブルの node", miseToml: `${tools('go = "1"')}[env]\nnode = "1"\n[settings.node]\n` },
+    { name: "[tools] で終わるほかのテーブルの node", miseToml: '[env.tools]\nnode = "1"\n' },
+    { name: "テーブルの外の node", miseToml: 'node = "1"\n[tools]\n' },
 
     { name: "node", miseToml: tools('node = "26.12.1"'), found: mise },
-    { name: "ほかの道具の後の node", miseToml: tools('go = "1"\nnode = "1"'), found: mise },
+    { name: "ほかのツールの後の node", miseToml: tools('go = "1"\nnode = "1"'), found: mise },
     { name: "配列の後の node", miseToml: tools('go = [\n  "1",\n]\nnode = "1"'), found: mise },
     { name: "空白なし", miseToml: tools('node="1"'), found: mise },
     { name: "字下げ", miseToml: tools('  node = "1"'), found: mise },
     { name: "CRLF", miseToml: tools('node = "1"').replaceAll("\n", "\r\n"), found: mise },
     {
       name: "CRLF で見出しの行末にコメント",
-      miseToml: '[tools] # 道具\r\nnode = "1"\r\n',
+      miseToml: '[tools] # ツール\r\nnode = "1"\r\n',
       found: mise,
     },
     {
       name: "CRLF で [[ ]] の行末にコメント",
-      miseToml: '[[tools.node]] # 道具\r\nversion = "1"\r\n',
+      miseToml: '[[tools.node]] # ツール\r\nversion = "1"\r\n',
       found: mise,
     },
     { name: "引用符つき", miseToml: tools('"node" = "1"'), found: mise },
@@ -110,7 +110,7 @@ describe("checkNoOtherNodeVersion", () => {
     { name: "[[tools.nodejs]]", miseToml: '[[tools.nodejs]]\nversion = "1"\n', found: mise },
     { name: '[[tools."core:node"]]', miseToml: '[[tools."core:node"]]\nversion = "1"\n', found: mise },
     { name: "[[tools.'core:nodejs']]", miseToml: `[[tools.'core:nodejs']]\nversion = "1"\n`, found: mise },
-    { name: "[[ ]] の字下げと空白と行末のコメント", miseToml: '  [[ tools . node ]] # [[道具]]\nversion = "1"\n', found: mise },
+    { name: "[[ ]] の字下げと空白と行末のコメント", miseToml: '  [[ tools . node ]] # [[ツール]]\nversion = "1"\n', found: mise },
     {
       name: "[[tools.go]] の後の [[tools.node]]",
       miseToml: '[[tools.go]]\nversion = "1"\n[[tools.node]]\nversion = "1"\n',
@@ -121,9 +121,9 @@ describe("checkNoOtherNodeVersion", () => {
       miseToml: tools('go = [[\n  "1"], [\n  ["1"]]\n]\nnode = "1"'),
       found: mise,
     },
-    { name: "見出しの行末にコメント", miseToml: '[tools] # 道具\nnode = "1"\n', found: mise },
+    { name: "見出しの行末にコメント", miseToml: '[tools] # ツール\nnode = "1"\n', found: mise },
     { name: "見出しの字下げ", miseToml: '  [tools]\n  node = "1"\n', found: mise },
-    { name: "見出しの行末のコメントに ]", miseToml: '[tools] # [道具]\nnode = "1"\n', found: mise },
+    { name: "見出しの行末のコメントに ]", miseToml: '[tools] # [ツール]\nnode = "1"\n', found: mise },
     {
       name: "[ ] で始まる配列の行の後の node",
       miseToml: tools('go = [\n  ["1"],\n]\nnode = "1"'),
@@ -174,16 +174,16 @@ describe("checkMiseReadsNodeVersion", () => {
     { name: "空白なし", miseToml: settings(`${KEY}=["pnpm","node"]`), ok: true },
     { name: "字下げと余分な空白", miseToml: settings(`  ${KEY}  =  [ "pnpm" , "node" ]  `), ok: true },
     { name: "末尾のカンマ", miseToml: settings(`${KEY} = ["pnpm", "node",]`), ok: true },
-    { name: "行末のコメント", miseToml: settings(`${KEY} = ["node"] # [版]`), ok: true },
+    { name: "行末のコメント", miseToml: settings(`${KEY} = ["node"] # [バージョン]`), ok: true },
     { name: "CRLF", miseToml: settings(`${KEY} = ["node"]`).replaceAll("\n", "\r\n"), ok: true },
     {
       name: "CRLF で見出しと設定の行末にコメント",
-      miseToml: `[settings] # 設定\r\n${KEY} = ["node"] # 版\r\n`,
+      miseToml: `[settings] # 設定\r\n${KEY} = ["node"] # バージョン\r\n`,
       ok: true,
     },
     { name: "[ ] と # を含むほかの文字列", miseToml: settings(`${KEY} = ["a[b]#", 'c"d', "node"]`), ok: true },
     { name: "ほかの設定の後", miseToml: settings(`jobs = 4\n${KEY} = ["node"]`), ok: true },
-    { name: "ほかの表の後の [settings]", miseToml: `[env]\nA = "1"\n${settings(`${KEY} = ["node"]`)}`, ok: true },
+    { name: "ほかのテーブルの後の [settings]", miseToml: `[env]\nA = "1"\n${settings(`${KEY} = ["node"]`)}`, ok: true },
 
     { name: "mise.toml なし", ok: false },
     { name: "空の mise.toml", miseToml: "", ok: false },
@@ -225,8 +225,8 @@ describe("checkMiseReadsNodeVersion", () => {
     { name: "名前の後ろが違うキー", miseToml: settings(`${KEY}_x = ["node"]`), ok: false },
     { name: "名前の前が違うキー", miseToml: settings(`x_${KEY} = ["node"]`), ok: false },
     { name: "逆の意味のキー", miseToml: settings('idiomatic_version_file_disable_tools = ["node"]'), ok: false },
-    { name: "表の外", miseToml: `${KEY} = ["node"]\n[settings]\n`, ok: false },
-    { name: "ほかの表", miseToml: `[settings]\n[env]\n${KEY} = ["node"]\n`, ok: false },
+    { name: "テーブルの外", miseToml: `${KEY} = ["node"]\n[settings]\n`, ok: false },
+    { name: "ほかのテーブル", miseToml: `[settings]\n[env]\n${KEY} = ["node"]\n`, ok: false },
     { name: "[settings.node]", miseToml: `[settings.node]\n${KEY} = ["node"]\n`, ok: false },
     { name: "[settings] がコメント", miseToml: `# [settings]\n${KEY} = ["node"]\n`, ok: false },
   ];

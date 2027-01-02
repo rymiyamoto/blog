@@ -87,7 +87,7 @@ async function scrollThroughPosts(page: Page): Promise<void> {
   }
 }
 
-/** 文書を読み直さずに移る。VitePress がページの中のリンクのクリックを拾う。 */
+/** 文書を読み直さずに移る。VitePress がページの中のリンクのクリックを検知する。 */
 async function moveTo(page: Page, { path, title, markdown }: SitePage): Promise<void> {
   await page.evaluate((href) => {
     const link = document.createElement("a");

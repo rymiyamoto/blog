@@ -1,6 +1,6 @@
 // リポジトリの最上位で `node scripts/check-renovate.ts <検査の名前>` として動かす。
 // release-age は脆弱性の更新と pnpm の待つ期間のずれと、lockfile の作り直しが待たない設定のままかを確かめる。
-// node-version は .node-version の版とこの検査を動かしている版が同じかと、ほかに Node.js の版を書いた所が無いか、
+// node-version は .node-version のバージョンとこの検査を動かしているバージョンが同じかと、ほかに Node.js のバージョンを書いた所が無いか、
 // mise が .node-version を読む設定かを確かめる。
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import {

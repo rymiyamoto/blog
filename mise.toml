@@ -2,6 +2,6 @@
 min_version = "2026.4.27"
 
 [settings]
-# 版を 1 か所に書くため、pnpm は package.json の packageManager、Node.js は .node-version から読ませる。
+# バージョンを 1 か所に書くため、pnpm は package.json の packageManager、Node.js は .node-version から読ませる。
 # [tools] に node を書くと .node-version より優先される
 idiomatic_version_file_enable_tools = ["pnpm", "node"]

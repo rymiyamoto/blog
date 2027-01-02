@@ -733,7 +733,7 @@ describe("checkLockFileMaintenanceAge", () => {
     ],
     ["packageRules が配列でない", { packageRules: { a: A } }, null],
   ];
-  // Renovate は待たないが、重ね方を写さずに済むよう、わざと落とすもの。最後の要素は落とす理由の一部
+  // Renovate は待たないが、重ね方を再現せずに済むよう、わざと落とすもの。最後の要素は落とす理由の一部
   const NESTED = "入れ子の packageRules の中では";
   const FORCE = "は force の中にある";
   const UPDATE_TYPES = "matchUpdateTypes で書く";

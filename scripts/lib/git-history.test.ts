@@ -53,7 +53,7 @@ describe("fetchFullHistory", () => {
   }[] = [
     { name: "履歴 1 件の clone は残りを取る", depth: 1, status: "fetched", commits: 3 },
     { name: "1 件だけ足りない clone も残りを取る", depth: 2, status: "fetched", commits: 3 },
-    // 深さが履歴の件数と同じだと、git は最初のコミットを切れ目とみなして浅い clone として扱う
+    // 深さが履歴の件数と同じだと、git は最初のコミットを切れ目とみなして shallow clone として扱う
     { name: "深さが履歴の件数と同じ clone でも失敗しない", depth: 3, status: "fetched", commits: 3 },
     { name: "深さが履歴の件数より大きければ取りに行かない", depth: 4, remote: missing, status: "complete", commits: 3 },
     { name: "通常の clone は取りに行かない", remote: missing, status: "complete", commits: 3 },
@@ -74,7 +74,7 @@ describe("fetchFullHistory", () => {
       commits: 1,
     },
     {
-      name: "取得元も浅ければ失敗を返す",
+      name: "取得元も shallow clone なら失敗を返す",
       source: "shallow-origin",
       depth: 1,
       status: "failed",

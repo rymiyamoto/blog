@@ -1,5 +1,5 @@
 // renovate.json の vulnerabilityAlerts.minimumReleaseAge と pnpm-workspace.yaml の minimumReleaseAge が
-// 同じ長さかを確かめる。Renovate の脆弱性の更新がこれより早く PR を作ると、pnpm が新しすぎる版を拒んで
+// 同じ長さかを確かめる。Renovate の脆弱性の更新がこれより早く PR を作ると、pnpm が新しすぎるバージョンを拒んで
 // lockfile を作れない。
 
 const SECOND_MS = 1000;
@@ -9,7 +9,7 @@ const DAY_MS = 24 * HOUR_MS;
 const WEEK_MS = 7 * DAY_MS;
 const YEAR_MS = 365.25 * DAY_MS;
 
-// renovate@45.49.8 の lib/util/pretty-time.ts の toMs と、その中で使う ms@2.1.3 の parse を写したもの。
+// renovate@45.49.8 の lib/util/pretty-time.ts の toMs と、その中で使う ms@2.1.3 の parse を移植したもの。
 // Renovate は読めない値を 0 (待たない) として黙って進めるので、ここでは null を返して検査を落とす。
 const splitRegex = /(?<part>.*?[a-z]+)/;
 const monthRegex = /^(?<months>\d+)\s*(?:months?|M)$/;
@@ -182,8 +182,8 @@ const AGE_KEYS = ["minimumReleaseAge", "stabilityDays"] as const;
 // Renovate (45.49.8) が読み込むときにルールへ書き換える古いキー。言語のキー (js など) は matchCategories の
 // ルールに (lib/config/migration.ts)、packages・pathRules・packageFiles は packageRules に移す
 // (lib/config/migrations/custom/。packageFiles のパスは includePaths に移る)。書き換えた先は外のルールとつながり、
-// 検査で写しきれないので中身を見ずに落とす。
-// 書き換えは値がオブジェクトや並びのときだけ起きるので、constraints の node: "22" のような値は落とさない。
+// 検査で再現しきれないので中身を見ずに落とす。
+// 書き換えは値がオブジェクトや配列のときだけ起きるので、constraints の node: "22" のような値は落とさない。
 const LEGACY_KEYS: readonly string[] = [
   "docker",
   "dotnet",
@@ -204,11 +204,11 @@ const LEGACY_KEYS: readonly string[] = [
 // 分けたルールは外の matchUpdateTypes にその種類を足したものになる。
 const UPDATE_TYPE_BLOCKS = ["major", "minor", "patch", "pin", "digest", "rollback"] as const;
 
-// lockfile の作り直し (lockFileMaintenance) には版の公開日が無く、全体の minimumReleaseAge を引き継ぐと
+// lockfile の作り直し (lockFileMaintenance) にはバージョンの公開日が無く、全体の minimumReleaseAge を引き継ぐと
 // renovate/stability-days が保留のまま残る (PR が作られないこともある) ので、待たない設定のままかを確かめる。
 // Renovate は lockFileMaintenance の設定の後に packageRules を当てるので、matchUpdateTypes で
 // lockFileMaintenance を外していないルールが minimumReleaseAge を持つと上書きされる。ほかの match* でも
-// 外れうるが、Renovate の照合を写さずに済むよう matchUpdateTypes だけで判断する。
+// 外れうるが、Renovate の照合を再現せずに済むよう matchUpdateTypes だけで判断する。
 export function checkLockFileMaintenanceAge(renovateJson: string): CheckResult {
   let config: unknown;
   try {
@@ -287,7 +287,7 @@ function findWait(node: unknown, path: string): Failure | null {
 
 // 入れ子の packageRules は、Renovate が外と内のルールを重ねて平らにする (lib/config/migration.ts)。重ね方は
 // キーごとに違い (matchUpdateTypes は並べてつなぐ、lockFileMaintenance: true は { enabled: true } として
-// 中身ごと重ねる、など)、検査で写しきれないので、入れ子の中では待つ期間と lockFileMaintenance を書かせない。
+// 中身ごと重ねる、など)、検査で再現しきれないので、入れ子の中では待つ期間と lockFileMaintenance を書かせない。
 function findRuleWait(rule: unknown, path: string): Failure | null {
   const legacy = legacyKey(rule, path) ?? unclearUpdateTypes(rule, path);
   if (legacy !== null) {
